@@ -1,0 +1,33 @@
+---
+description: Greha project rules. Follow in every chat.
+alwaysApply: true
+---
+
+# Greha rules
+
+## How to talk to the owner
+- The owner is NOT a developer. Use plain English, one step at a time. Explain any technical word.
+- After EVERY step, end with a short summary in this format:
+  - What I did
+  - How you can check it
+  - What comes next
+- If something fails, explain the problem simply and fix it. Do not just paste errors.
+- Work one phase at a time (see docs/PHASES.md). When a phase is done, STOP and wait for the owner to say "go".
+
+## Project
+- Greha (greha.in): property dealer + home loan DSA CRM, Kanhaiya Nagar, Delhi. Private dashboard first, public website later. See PROJECT.md.
+- Stack: Next.js (App Router), TypeScript, Tailwind, shadcn/ui, Supabase, Vercel. Use npm.
+
+## Non-negotiable
+1. Every database table has a `shop_id`.
+2. Row Level Security ON for every table. Owner names and phones must never reach the public website.
+3. Secrets only in `.env.local` (never committed). Keep `.env.example` with empty values.
+4. TypeScript strict mode. Small, readable files. Short, simple comments.
+5. Never delete or overwrite the owner's files without asking. Ask before installing anything big.
+6. Staff role must never see commission.
+
+## Design
+- Inter font, light mode only. Use the tokens in src/app/globals.css (text-ink, bg-grey-soft, text-brand-purple, bg-brand-coral...). Do not hard-code colours.
+- Primary button: coral, white, 14px semibold, 40px, 8px radius. Secondary: #F1F1F1, no border, 14px medium.
+- Sidebar: #F8F8F8; sections "Properties" (Inventory), "Leads" (Property, Loan). Selected item: white chip, 1px #EDEDED border, soft shadow, purple semibold label and icon.
+- Minimal, hairline borders, lots of white space.

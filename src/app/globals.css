@@ -1,0 +1,115 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* ===== Greha design tokens (light mode only) ===== */
+@theme {
+  /* Text colours: use as text-ink, text-ink-secondary, ... */
+  --color-ink: #1c1023;
+  --color-ink-secondary: #2d292f;
+  --color-ink-tertiary: #615d64;
+  --color-ink-faint: #a8a2ae;
+
+  /* Brand colours */
+  --color-brand-purple: #220135;
+  --color-brand-coral: #eb493a;
+  --color-brand-coral-hover: #d93a2b;
+
+  /* Greys (tints of #1A1A1A) */
+  --color-grey-sidebar: #f8f8f8;
+  --color-grey-soft: #f1f1f1;
+  --color-grey-hover: #e8e8e8;
+  --color-grey-line: #ededed;
+  --color-grey-border: #e1e1e1;
+
+  /* Soft shadow for the selected sidebar chip */
+  --shadow-chip: 0 1px 2px rgb(26 26 26 / 0.06);
+}
+
+/* Map our tokens onto the shadcn/ui names the components expect */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.75);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.5);
+  --radius-2xl: calc(var(--radius) * 2);
+}
+
+:root {
+  --radius: 0.5rem; /* 8px, the standard button radius */
+
+  --background: #ffffff;
+  --foreground: #1c1023;
+  --card: #ffffff;
+  --card-foreground: #1c1023;
+  --popover: #ffffff;
+  --popover-foreground: #1c1023;
+
+  --primary: #eb493a; /* coral */
+  --primary-foreground: #ffffff;
+  --secondary: #f1f1f1;
+  --secondary-foreground: #2d292f;
+  --muted: #f1f1f1;
+  --muted-foreground: #615d64;
+  --accent: #f1f1f1;
+  --accent-foreground: #2d292f;
+  --destructive: #d93a2b;
+
+  --border: #e1e1e1;
+  --input: #e1e1e1;
+  --ring: #eb493a;
+
+  --sidebar: #f8f8f8;
+  --sidebar-foreground: #2d292f;
+  --sidebar-primary: #220135;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ffffff;
+  --sidebar-accent-foreground: #220135;
+  --sidebar-border: #ededed;
+  --sidebar-ring: #eb493a;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-ink antialiased;
+  }
+  html {
+    @apply font-sans;
+  }
+  ::placeholder {
+    color: var(--color-ink-faint);
+  }
+}
