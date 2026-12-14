@@ -1,8 +1,6 @@
-// Temporary home page: confirms the setup works
+import { redirect } from "next/navigation"
+
+// The dashboard starts at Inventory
 export default function Home() {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-white">
-      <h1 className="text-4xl font-semibold text-brand-purple">Greha</h1>
-    </main>
-  );
+  redirect("/inventory")
 }

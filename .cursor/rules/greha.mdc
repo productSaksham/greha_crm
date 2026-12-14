@@ -27,7 +27,8 @@ alwaysApply: true
 6. Staff role must never see commission.
 
 ## Design
-- Inter font, light mode only. Use the tokens in src/app/globals.css (text-ink, bg-grey-soft, text-brand-purple, bg-brand-coral...). Do not hard-code colours.
-- Primary button: coral, white, 14px semibold, 40px, 8px radius. Secondary: #F1F1F1, no border, 14px medium.
-- Sidebar: #F8F8F8; sections "Properties" (Inventory), "Leads" (Property, Loan). Selected item: white chip, 1px #EDEDED border, soft shadow, purple semibold label and icon.
-- Minimal, hairline borders, lots of white space.
+- Inter font, light mode only. Tokens live in src/app/globals.css and are listed in docs/DESIGN.md. NEVER write raw hex codes in components. Use classes like text-text-primary, bg-surface-soft, border-divider, bg-brand-coral, rounded-control.
+- Status colours (status-{hue}-*) are ONLY for the StatusBadge component.
+- Buttons: use the Button component (primary coral, secondary grey, ghost quiet; size sm = 32px).
+- Sidebar: surface-sidebar; sections "Properties" (Inventory), "Leads" (Property, Loan). Selected item: white chip, 1px divider border, shadow-chip, brand-purple semibold label and icon.
+- Minimal, hairline borders, lots of white space. Do not invent new colours: ask the owner.

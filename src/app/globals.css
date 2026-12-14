@@ -2,33 +2,86 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* ===== Greha design tokens (light mode only) ===== */
-@theme {
-  /* Text colours: use as text-ink, text-ink-secondary, ... */
-  --color-ink: #1c1023;
-  --color-ink-secondary: #2d292f;
-  --color-ink-tertiary: #615d64;
-  --color-ink-faint: #a8a2ae;
+/* Light mode only: the "dark:" styles inside shadcn never switch on */
+@custom-variant dark (&:is(.never-dark *));
 
-  /* Brand colours */
+/* =====================================================================
+   GREHA DESIGN TOKENS
+   Change a value here and the whole app follows.
+   Never write raw hex codes in components: use these names.
+   "static" keeps every token available as a CSS variable.
+   ===================================================================== */
+@theme static {
+  /* Text: use as text-text-primary, text-text-secondary, ... */
+  --color-text-primary: #1c1023;
+  --color-text-secondary: #2d292f;
+  --color-text-tertiary: #615d64;
+  --color-text-placeholder: #a8a2ae;
+
+  /* Brand */
   --color-brand-purple: #220135;
   --color-brand-coral: #eb493a;
   --color-brand-coral-hover: #d93a2b;
 
-  /* Greys (tints of #1A1A1A) */
-  --color-grey-sidebar: #f8f8f8;
-  --color-grey-soft: #f1f1f1;
-  --color-grey-hover: #e8e8e8;
-  --color-grey-line: #ededed;
-  --color-grey-border: #e1e1e1;
+  /* Surfaces and lines (tints of #1A1A1A) */
+  --color-surface-sidebar: #f8f8f8;
+  --color-surface-soft: #f1f1f1;
+  --color-surface-hover: #e8e8e8;
+  --color-divider: #ededed; /* hairlines, table rows, card borders */
+  --color-field: #e1e1e1; /* input and select borders */
 
-  /* Soft shadow for the selected sidebar chip */
-  --shadow-chip: 0 1px 2px rgb(26 26 26 / 0.06);
+  /* Status badges: ONLY for status badges */
+  --color-status-grey-bg: #f4f4f5;
+  --color-status-grey-border: #e4e4e7;
+  --color-status-grey-text: #52525b;
+  --color-status-grey-dot: #a1a1aa;
+  --color-status-blue-bg: #eff4ff;
+  --color-status-blue-border: #d1e0ff;
+  --color-status-blue-text: #1849a9;
+  --color-status-blue-dot: #2e6bf0;
+  --color-status-green-bg: #ecfdf3;
+  --color-status-green-border: #d1fadf;
+  --color-status-green-text: #067647;
+  --color-status-green-dot: #12b76a;
+  --color-status-amber-bg: #fffaeb;
+  --color-status-amber-border: #fef0c7;
+  --color-status-amber-text: #b54708;
+  --color-status-amber-dot: #f79009;
+  --color-status-orange-bg: #fff6ed;
+  --color-status-orange-border: #ffe6d5;
+  --color-status-orange-text: #b93815;
+  --color-status-orange-dot: #fb6514;
+  --color-status-red-bg: #fef3f2;
+  --color-status-red-border: #fee4e2;
+  --color-status-red-text: #b42318;
+  --color-status-red-dot: #f04438;
+  --color-status-violet-bg: #f4f3ff;
+  --color-status-violet-border: #ebe9fe;
+  --color-status-violet-text: #5925dc;
+  --color-status-violet-dot: #7a5af8;
+  --color-status-teal-bg: #f0fdf9;
+  --color-status-teal-border: #ccfbef;
+  --color-status-teal-text: #107569;
+  --color-status-teal-dot: #15b79e;
+  --color-status-pink-bg: #fdf2fa;
+  --color-status-pink-border: #fce7f6;
+  --color-status-pink-text: #c11574;
+  --color-status-pink-dot: #ee46bc;
+
+  /* Shape: rounded-control (buttons, inputs), rounded-card, rounded-table */
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --radius-table: 10px;
+
+  /* Soft shadows: only the selected nav chip and menus */
+  --shadow-chip: 0 1px 2px rgb(26 26 26 / 0.05);
+  --shadow-menu: 0 12px 36px rgb(26 26 26 / 0.14);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
 }
 
-/* Map our tokens onto the shadcn/ui names the components expect */
+/* ---- Map shadcn/ui names onto our tokens (do not use raw colours here) ---- */
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
 
   --color-background: var(--background);
@@ -61,55 +114,63 @@
   --radius-sm: calc(var(--radius) * 0.5);
   --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.5);
-  --radius-2xl: calc(var(--radius) * 2);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: var(--radius-card);
 }
 
 :root {
-  --radius: 0.5rem; /* 8px, the standard button radius */
+  --radius: var(--radius-control);
 
   --background: #ffffff;
-  --foreground: #1c1023;
+  --foreground: var(--color-text-primary);
   --card: #ffffff;
-  --card-foreground: #1c1023;
+  --card-foreground: var(--color-text-primary);
   --popover: #ffffff;
-  --popover-foreground: #1c1023;
+  --popover-foreground: var(--color-text-primary);
 
-  --primary: #eb493a; /* coral */
+  --primary: var(--color-brand-coral);
   --primary-foreground: #ffffff;
-  --secondary: #f1f1f1;
-  --secondary-foreground: #2d292f;
-  --muted: #f1f1f1;
-  --muted-foreground: #615d64;
-  --accent: #f1f1f1;
-  --accent-foreground: #2d292f;
-  --destructive: #d93a2b;
+  --secondary: var(--color-surface-soft);
+  --secondary-foreground: var(--color-text-secondary);
+  --muted: var(--color-surface-soft);
+  --muted-foreground: var(--color-text-tertiary);
+  --accent: var(--color-surface-soft);
+  --accent-foreground: var(--color-text-secondary);
+  --destructive: var(--color-brand-coral-hover);
 
-  --border: #e1e1e1;
-  --input: #e1e1e1;
-  --ring: #eb493a;
+  --border: var(--color-divider);
+  --input: var(--color-field);
+  --ring: var(--color-brand-coral);
 
-  --sidebar: #f8f8f8;
-  --sidebar-foreground: #2d292f;
-  --sidebar-primary: #220135;
+  --sidebar: var(--color-surface-sidebar);
+  --sidebar-foreground: var(--color-text-secondary);
+  --sidebar-primary: var(--color-brand-purple);
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #ffffff;
-  --sidebar-accent-foreground: #220135;
-  --sidebar-border: #ededed;
-  --sidebar-ring: #eb493a;
+  --sidebar-accent-foreground: var(--color-brand-purple);
+  --sidebar-border: var(--color-divider);
+  --sidebar-ring: var(--color-brand-coral);
 }
+
+/* Type styles: class names type-title, type-section, type-body, type-small, type-tiny.
+   (Named "type-" so they are never mistaken for text colours.) */
+@utility type-title { font-size: 24px; line-height: 1.25; font-weight: 600; }
+@utility type-section { font-size: 15px; line-height: 1.4; font-weight: 600; }
+@utility type-body { font-size: 14px; line-height: 1.55; }
+@utility type-small { font-size: 13px; line-height: 1.5; }
+@utility type-tiny { font-size: 12px; line-height: 1.5; }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    @apply bg-background text-ink antialiased;
-  }
   html {
     @apply font-sans;
   }
+  body {
+    @apply bg-background type-body text-text-secondary antialiased;
+  }
   ::placeholder {
-    color: var(--color-ink-faint);
+    color: var(--color-text-placeholder);
   }
 }

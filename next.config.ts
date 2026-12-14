@@ -1,9 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  experimental: {
+    // Saving a property sends its photos along, so allow bigger requests
+    serverActions: { bodySizeLimit: "30mb" },
+  },
   turbopack: {
     rules: {
       "*.css": {

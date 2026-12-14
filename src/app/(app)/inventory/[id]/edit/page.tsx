@@ -1,0 +1,16 @@
+import { Suspense } from "react"
+import { RecordFlow } from "@/components/forms/record-flow"
+
+// The id is read inside Suspense so the page shell can be reused for every record
+async function Record({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  return <RecordFlow mod="inv" id={id} />
+}
+
+export default function Page({ params }: { params: Promise<{ id: string }> }) {
+  return (
+    <Suspense>
+      <Record params={params} />
+    </Suspense>
+  )
+}
