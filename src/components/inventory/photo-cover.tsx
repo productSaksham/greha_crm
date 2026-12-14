@@ -10,7 +10,7 @@ import type { GalleryItem } from "./photo-gallery"
 export function PhotoCover({ items, onOpen, addHref, rounded = true, pillClass = "bottom-3.5", empty = "box", className }: {
   items: GalleryItem[]
   onOpen: () => void
-  addHref: string
+  addHref?: string
   rounded?: boolean
   pillClass?: string
   empty?: "box" | "block"
@@ -21,14 +21,18 @@ export function PhotoCover({ items, onOpen, addHref, rounded = true, pillClass =
       <div className={cn("flex aspect-[4/3] w-full flex-col items-center justify-center gap-2 bg-surface-soft pb-6", className)}>
         <ImageIcon className="size-7 text-text-placeholder" />
         <p className="type-small font-semibold text-text-primary">No photos yet</p>
-        <LinkButton variant="secondary" href={addHref} className="mt-1 h-11 bg-white">Add photos</LinkButton>
+        {addHref && <LinkButton variant="secondary" href={addHref} className="mt-1 h-11 bg-white">Add photos</LinkButton>}
       </div>
     ) : (
       <div className={cn("rounded-2xl border border-dashed border-field bg-surface-sidebar px-5 py-9 text-center", className)}>
         <ImageIcon className="mx-auto size-7 text-text-placeholder" />
         <h3 className="mt-2.5 mb-1 type-section text-text-primary">No photos yet</h3>
-        <p className="mb-3.5 type-small text-text-tertiary">Add photos so buyers and renters can see the property.</p>
-        <LinkButton variant="secondary" href={addHref}>Add photos</LinkButton>
+        {addHref ? (
+          <>
+            <p className="mb-3.5 type-small text-text-tertiary">Add photos so buyers and renters can see the property.</p>
+            <LinkButton variant="secondary" href={addHref}>Add photos</LinkButton>
+          </>
+        ) : <p className="type-small text-text-tertiary">Photos will be added soon.</p>}
       </div>
     )
   }

@@ -34,7 +34,7 @@ export function usePhotosUrl() {
 // Full-screen photos page: one tab per photo, the photo shown whole, arrows, keys and swipe
 export function PhotoGalleryPage({ items, index, name, type, onIndex, onClose, onAdd }: {
   items: GalleryItem[]; index: number; name: string; type: string
-  onIndex: (n: number) => void; onClose: () => void; onAdd: () => void
+  onIndex: (n: number) => void; onClose: () => void; onAdd?: () => void
 }) {
   const root = useRef<HTMLDivElement>(null)
   const tabs = useRef<HTMLDivElement>(null)
@@ -93,7 +93,7 @@ export function PhotoGalleryPage({ items, index, name, type, onIndex, onClose, o
             <div className="truncate text-[15px] font-semibold text-text-primary">{name}</div>
             <div className="hidden text-[12.5px] text-text-tertiary md:block">{type} · {count} photo{count > 1 ? "s" : ""}</div>
           </div>
-          <Button variant="secondary" size="sm" onClick={onAdd} className="shrink-0">Add or change photos</Button>
+          {onAdd ? <Button variant="secondary" size="sm" onClick={onAdd} className="shrink-0">Add or change photos</Button> : <span className="w-14 shrink-0" />}
         </div>
         <div ref={tabs} role="tablist" aria-label="Photos" className="flex overflow-x-auto border-t border-divider px-3.5 [scrollbar-width:none] md:px-6 [&::-webkit-scrollbar]:hidden">
           {items.map((it, n) => (

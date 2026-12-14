@@ -4,11 +4,10 @@ import { useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Bath, BedDouble, Car, Check, Layers, Maximize, Pencil, Repeat, Sofa, Trash2 } from "lucide-react"
 import { cn } from "cn"
-import type { Config, Inventory } from "@/lib/types"
 import { useStore } from "@/lib/store"
 import { bhkLabel, floorTxt, galItems, money, parkTxt, areaTxt, typeLabel } from "@/lib/inventory"
-import { invValueText } from "@/lib/inventory-view"
-import { labelFor, locLabel, fieldOf } from "@/lib/fields"
+import { buildSections, titleLine, type Tile } from "@/lib/inventory-view"
+import { locLabel, fieldOf } from "@/lib/fields"
 import { areaUnitText, dateTxt, digits, has } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import { LinkButton } from "@/components/ui/link-button"
@@ -24,30 +23,6 @@ import { ShareDialog } from "./share-dialog"
 import { PhotoCover } from "./photo-cover"
 
 const TABS = [["overview", "Overview"], ["details", "Details"], ["owner", "Owner and history"]] as const
-const SKIP = ["type", "bhk", "baths", "areaUnit", "status"]
-const GROUP: Record<string, string> = { Location: "loc", "Size and floor": "size", Pricing: "price", Availability: "price", Owner: "owner" }
-
-interface Tile { id: string; label: string; value: string }
-interface Built { G: Record<"prop" | "loc" | "size" | "price" | "owner", Tile[]>; chips: { label: string; items: string[] }[]; about: string }
-
-// Sort a property's filled-in fields into tiles, chip lists and the description
-function build(cfg: Config, i: Inventory): Built {
-  const out: Built = { G: { prop: [], loc: [], size: [], price: [], owner: [] }, chips: [], about: "" }
-  const fs = cfg.inv.fields.filter((f) =>
-    !f.hidden && !SKIP.includes(f.id) && !(f.cat && f.cat !== i.cat) && !(f.listing && f.listing !== i.listing) &&
-    !(f.forTypes && !f.forTypes.includes(i.type)) && !(f.notTypes && f.notTypes.includes(i.type))
-  )
-  for (const f of fs) {
-    const t = invValueText(cfg, f, i)
-    if (!t) continue
-    const label = labelFor(f, { listing: i.listing }).replace(/\s*\(.*\)\s*$/, "")
-    if (f.type === "longtext") out.about = t
-    else if (f.type === "multi") out.chips.push({ label, items: t.split(/,\s*/) })
-    else out.G[(GROUP[f.section ?? ""] ?? "prop") as keyof Built["G"]].push({ id: f.id, label, value: t })
-  }
-  return out
-}
-
 function Tiles({ tiles }: { tiles: Tile[] }) {
   if (!tiles.length) return null
   return (
@@ -59,15 +34,6 @@ function Tiles({ tiles }: { tiles: Tile[] }) {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="pb-7"><h2 className="mb-3.5 text-[17px] font-semibold tracking-tight text-text-primary">{title}</h2>{children}</section>
-}
-
-// Title: "3 BHK · Block B", "4 BHK, G+1", or "Shop" for commercial
-function titleLine(cfg: Config, i: Inventory) {
-  const size = i.type === "House"
-    ? [bhkLabel(cfg, i), (i.hf ?? 0) > 1 ? "G+" + ((i.hf ?? 1) - 1) : ""].filter(Boolean).join(", ")
-    : i.cat === "Residential" ? bhkLabel(cfg, i) : typeLabel(cfg, i)
-  const society = String(i.x.society ?? "")
-  return [size, society].filter(Boolean).join(" · ")
 }
 
 export function InventoryDetail({ id }: { id: string }) {
@@ -88,7 +54,7 @@ export function InventoryDetail({ id }: { id: string }) {
   const tab = TABS.find((t) => t[0] === sp.get("tab"))?.[0] ?? "overview"
   const setTab = (t: string) => router.replace(`${pathname}?tab=${t}`, { scroll: false })
   const items = galItems(cfg, i)
-  const D = build(cfg, i)
+  const D = buildSections(cfg, i)
   const shop = i.cat === "Commercial"
   const soc = String(i.x.society ?? "")
   const unit = areaUnitText(i.areaUnit)

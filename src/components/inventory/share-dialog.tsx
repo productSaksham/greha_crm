@@ -76,7 +76,9 @@ function ShareBody({ id, onClose }: { id: string; onClose: () => void }) {
           return
         }
       }
-      // Computer: copy the photo first (this tab must still be in front), then open WhatsApp
+      // Computer, with a link in the message: WhatsApp shows the photo from the link by itself
+      if (link) { openChat(); onClose(); return }
+      // Computer, link not ready yet: copy the photo first (this tab must still be in front), then open WhatsApp
       let copied = false
       try {
         if (png && typeof ClipboardItem !== "undefined") { await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); copied = true }
@@ -108,7 +110,7 @@ function ShareBody({ id, onClose }: { id: string; onClose: () => void }) {
         </div>
       </div>
       <p className="type-tiny text-text-tertiary">
-        On a phone, the photo is sent together with this message. On a computer, the photo is copied for you: open the chat, press Ctrl+V (Cmd+V on a Mac) and it attaches. Once the website page is live, WhatsApp will show the photo from the link by itself.
+        On a phone, the photo is sent together with this message. On a computer, WhatsApp shows the photo above the link by itself, so there is nothing to attach.
       </p>
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onClose}>Cancel</Button>

@@ -4,6 +4,8 @@ import { updateSession } from "@/lib/supabase/proxy"
 // Next.js 16 calls this file "proxy" (it used to be "middleware").
 // Every page except /login needs a logged-in person.
 export async function proxy(request: NextRequest) {
+  // Shared property pages (/p/...) are public: no login, so WhatsApp and visitors can open them
+  if (request.nextUrl.pathname.startsWith("/p/")) return NextResponse.next()
   const result = await updateSession(request)
   // Supabase keys not filled in yet: login is switched off so you cannot lock yourself out.
   if (!("response" in result)) return result

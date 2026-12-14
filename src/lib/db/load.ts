@@ -23,8 +23,10 @@ export interface StatusMaps {
   keyById: Record<string, string>
 }
 
-export async function loadStatusMaps(db: Db): Promise<StatusMaps> {
-  const rows = must(await db.from("statuses").select("id,module,key")) as Row[]
+// "shop" is only given by the public page, which has no login: it must never mix shops
+export async function loadStatusMaps(db: Db, shop?: string): Promise<StatusMaps> {
+  const q = db.from("statuses").select("id,module,key")
+  const rows = must(await (shop ? q.eq("shop_id", shop) : q)) as Row[]
   const maps: StatusMaps = { idByKey: { inv: {}, lead: {}, loan: {} }, keyById: {} }
   for (const r of rows) {
     const mod = (Object.keys(DB_MODULE) as Module[]).find((m) => DB_MODULE[m] === r.module)
@@ -35,12 +37,12 @@ export async function loadStatusMaps(db: Db): Promise<StatusMaps> {
   return maps
 }
 
-export async function loadConfig(db: Db): Promise<Config> {
+export async function loadConfig(db: Db, shop?: string): Promise<Config> {
   const cfg = defaultConfig()
   const [loc, st, fs] = await Promise.all([
-    db.from("localities").select("*").order("sort_order"),
-    db.from("statuses").select("*").order("sort_order"),
-    db.from("form_settings").select("*"),
+    shop ? db.from("localities").select("*").eq("shop_id", shop).order("sort_order") : db.from("localities").select("*").order("sort_order"),
+    shop ? db.from("statuses").select("*").eq("shop_id", shop).order("sort_order") : db.from("statuses").select("*").order("sort_order"),
+    shop ? db.from("form_settings").select("*").eq("shop_id", shop) : db.from("form_settings").select("*"),
   ])
   cfg.loc = (must(loc) as Row[]).map((r): Option => ({ id: s(r, "id"), label: s(r, "name"), archived: r.is_active === false }))
   for (const mod of Object.keys(DB_MODULE) as Module[]) {
