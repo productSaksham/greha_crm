@@ -18,3 +18,15 @@ export const dateTxt = (d: string) =>
 export const rupees = (n: number) => "₹" + Number(n).toLocaleString("en-IN")
 export const lakhTxt = (v: number) =>
   v >= 100 ? "₹" + (v / 100).toFixed(2).replace(/\.?0+$/, "") + " Cr" : "₹" + v + " L"
+
+// Area units. 1 gaj is 9 sq ft.
+const SQFT_PER_GAJ = 9
+export const areaUnitText = (u?: string) => (u === "gaj" ? "gaj" : "sq ft")
+export const areaInSqft = (n: number, u?: string) => (u === "gaj" ? n * SQFT_PER_GAJ : n)
+const trim = (n: number) => String(Math.round(n * 10) / 10)
+
+// Shows an area in both units, whichever one was typed: "900 sq ft · 100 gaj"
+export function areaBoth(n: number, u?: string) {
+  const sqft = areaInSqft(n, u)
+  return `${trim(sqft)} sq ft · ${trim(sqft / SQFT_PER_GAJ)} gaj`
+}

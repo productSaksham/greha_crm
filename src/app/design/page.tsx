@@ -10,6 +10,10 @@ import {
 } from "@/components/ui/select"
 import { StatusBadge } from "@/components/status-badge"
 import { STATUS_HUES } from "@/lib/status-hues"
+import { Bed, Eye, Layers, Repeat, Trash2 } from "lucide-react"
+import { DataTile, GlanceTile, TileGrid } from "@/components/common/data-tile"
+import { RowActionsMenu } from "@/components/common/row-actions-menu"
+import { WhatsAppIcon } from "@/components/common/whatsapp-icon"
 
 // Design review page. Only works on your own computer, never online.
 const TEXT_TOKENS = [
@@ -162,6 +166,27 @@ export default function DesignPage() {
               </tr>
             </tbody>
           </table>
+        </div>
+      </Section>
+
+      <Section title="Tiles and the three-dot menu">
+        <p className="mb-3 type-small font-medium text-text-secondary">DataTile and GlanceTile</p>
+        <TileGrid>
+          <GlanceTile icon={<Bed />}>2 BHK</GlanceTile>
+          <GlanceTile icon={<Layers />}>2nd floor</GlanceTile>
+          <DataTile label="Locality">Kanhaiya Nagar</DataTile>
+          <DataTile label="Owner phone"><a href="tel:9810000101">98100 00101</a></DataTile>
+          <DataTile label="Landmark">Opposite the main market, next to the old temple</DataTile>
+        </TileGrid>
+        <p className="mt-6 mb-3 type-small font-medium text-text-secondary">RowActionsMenu (click the dots)</p>
+        <div className="flex items-center gap-6">
+          <RowActionsMenu items={[
+            { label: "View", icon: <Eye /> },
+            { label: "Share", icon: <WhatsAppIcon />, href: "https://wa.me/?text=Hello" },
+            { label: "Change status", icon: <Repeat /> },
+            { label: "Delete", icon: <Trash2 />, danger: true, divider: true },
+          ]} />
+          <RowActionsMenu variant="toolbar" items={[{ label: "Edit property", icon: <Eye /> }, { label: "Delete", icon: <Trash2 />, danger: true, divider: true }]} />
         </div>
       </Section>
 

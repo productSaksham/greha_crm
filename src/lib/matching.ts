@@ -1,7 +1,7 @@
 import type { Config, Inventory, Lead } from "./types"
 import { fieldOf, optLabel, locLabel } from "./fields"
 import { intentOf } from "./intents"
-import { lakhTxt, rupees } from "./format"
+import { lakhTxt, rupees, areaInSqft } from "./format"
 
 const floorOk = (f: number, pref: string) =>
   pref === "Any" || (pref === "Ground" && f === 0) || (pref === "1-3" && f >= 1 && f <= 3) || (pref === "4+" && f >= 4)
@@ -19,8 +19,8 @@ export function matchFor(inv: Inventory[], L: Lead): Match[] {
       if (r.bhks.length && !r.bhks.some((b) => b === i.bhk || (b >= 4 && (i.bhk ?? 0) >= 4))) continue
       if (r.types.length && !r.types.includes(i.type)) continue
     } else if (r.types.length && !r.types.includes(i.type)) continue
-    const area = (i.areaUnit === "sqyd" ? 9 : 1) * (i.area ?? 0)
-    if (r.minArea && area < (r.areaUnit === "sqyd" ? 9 : 1) * r.minArea) continue
+    const area = areaInSqft(i.area ?? 0, i.areaUnit)
+    if (r.minArea && area < areaInSqft(r.minArea, r.areaUnit)) continue
     if (r.locs.length && !r.locs.includes(i.locality)) continue
     const max = r.bMax || Infinity
     const price = i.price ?? 0

@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/common/page-header"
 import { TabBar } from "@/components/common/tab-bar"
 import { EmptyState } from "@/components/common/empty-state"
 import { TableBox, Th, Td, Dash } from "@/components/common/table-box"
+import { RecordRowActions } from "@/components/records/record-row-actions"
 import { StatusPill } from "@/components/records/status-pill"
 import { MatchCount } from "./match-parts"
 
@@ -73,11 +74,11 @@ export function LeadList() {
           <p className="mb-2.5 type-tiny text-text-tertiary">{rows.length} shown</p>
           <TableBox>
             <thead>
-              <tr><Th>Lead</Th><Th>Looking for</Th><Th>Status</Th><Th>Size</Th><Th>Budget</Th><Th>Locality</Th>{custom.map((c) => <Th key={c.id}>{c.label}</Th>)}<Th>Matches</Th><Th /></tr>
+              <tr><Th>Lead</Th><Th>Looking for</Th><Th>Status</Th><Th>Size</Th><Th>Budget</Th><Th>Locality</Th>{custom.map((c) => <Th key={c.id}>{c.label}</Th>)}<Th>Matches</Th><Th className="sticky right-0 w-14 bg-white shadow-[-1px_0_0_var(--color-divider)]" /></tr>
             </thead>
             <tbody>
               {rows.map((l) => (
-                <tr key={l.id} onClick={() => router.push(`/leads/${l.id}`)} className="cursor-pointer border-b border-divider last:border-0 hover:bg-surface-sidebar">
+                <tr key={l.id} onClick={() => router.push(`/leads/${l.id}`)} className="group cursor-pointer border-b border-divider last:border-0 hover:bg-surface-sidebar">
                   <Td><div className="font-medium text-text-primary">{l.name}</div><div className="type-tiny text-text-tertiary">{l.phone}</div></Td>
                   <Td>{leadTypeTxt(cfg, l)}</Td>
                   <Td><StatusPill cfg={cfg} mod="lead" id={l.status} /></Td>
@@ -86,7 +87,7 @@ export function LeadList() {
                   <Td><span title={l.req.locs.map((x) => locLabel(cfg, x)).join(", ")}>{leadLocTxt(cfg, l)}</span></Td>
                   {custom.map((c) => <Td key={c.id}>{customText(cfg, c, l.x[c.id]) || <Dash />}</Td>)}
                   <Td><MatchCount lead={l} /></Td>
-                  <Td className="text-right"><LinkButton size="sm" variant="secondary" href={`/leads/${l.id}`} onClick={(e) => e.stopPropagation()}>View</LinkButton></Td>
+                  <Td className="sticky right-0 w-14 bg-white p-0 px-1.5 text-right shadow-[-1px_0_0_var(--color-divider)] group-hover:bg-surface-sidebar"><RecordRowActions kind="lead" id={l.id} /></Td>
                 </tr>
               ))}
             </tbody>

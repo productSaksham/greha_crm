@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/common/page-header"
 import { TabBar } from "@/components/common/tab-bar"
 import { EmptyState } from "@/components/common/empty-state"
 import { TableBox, Th, Td, Dash } from "@/components/common/table-box"
+import { RecordRowActions } from "@/components/records/record-row-actions"
 import { StatusPill } from "@/components/records/status-pill"
 
 export function LoanList() {
@@ -61,14 +62,14 @@ export function LoanList() {
         <>
           <p className="mb-2.5 type-tiny text-text-tertiary">{rows.length} shown</p>
           <TableBox>
-            <thead><tr><Th>Customer</Th><Th>Status</Th>{cols.map((c) => <Th key={c.id}>{c.th || c.label}</Th>)}<Th /></tr></thead>
+            <thead><tr><Th>Customer</Th><Th>Status</Th>{cols.map((c) => <Th key={c.id}>{c.th || c.label}</Th>)}<Th className="sticky right-0 w-14 bg-white shadow-[-1px_0_0_var(--color-divider)]" /></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} onClick={() => router.push(`/loans/${r.id}`)} className="cursor-pointer border-b border-divider last:border-0 hover:bg-surface-sidebar">
+                <tr key={r.id} onClick={() => router.push(`/loans/${r.id}`)} className="group cursor-pointer border-b border-divider last:border-0 hover:bg-surface-sidebar">
                   <Td><div className="font-medium text-text-primary">{r.name}</div><div className="type-tiny text-text-tertiary">{r.phone}</div></Td>
                   <Td><StatusPill cfg={cfg} mod="loan" id={r.status} /></Td>
                   {cols.map((c) => <Td key={c.id}>{loanText(cfg, c, r) || <Dash />}</Td>)}
-                  <Td className="text-right"><LinkButton size="sm" variant="secondary" href={`/loans/${r.id}`} onClick={(e) => e.stopPropagation()}>View</LinkButton></Td>
+                  <Td className="sticky right-0 w-14 bg-white p-0 px-1.5 text-right shadow-[-1px_0_0_var(--color-divider)] group-hover:bg-surface-sidebar"><RecordRowActions kind="loan" id={r.id} /></Td>
                 </tr>
               ))}
             </tbody>

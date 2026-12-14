@@ -5,6 +5,9 @@ import { defaultConfig } from "@/lib/defaults"
 import { createClient } from "@/lib/supabase/server"
 import { BUCKET, DB_MODULE, SIGNED_SECONDS, day, must, n, ns, s, type Db, type Row } from "./common"
 
+// Only sq ft and gaj exist. Older records saved in sq yd (the same size as a gaj) become gaj.
+const unit = (r: Row) => (["sqyd", "gaj"].includes(s(r, "area_unit")) ? "gaj" : "sqft")
+
 export class NotLinkedError extends Error {}
 
 export async function getShopId(db: Db): Promise<string> {
@@ -55,6 +58,11 @@ export async function loadConfig(db: Db): Promise<Config> {
     if (Array.isArray(r.fields) && r.fields.length) cfg[mod].fields = r.fields as Field[]
     if (mod === "inv" && r.photo_spots) cfg.inv.spots = r.photo_spots as Config["inv"]["spots"]
   }
+  // Settings saved earlier may not know about newer built-in options, so add them
+  for (const mod of ["inv", "lead"] as const) {
+    const f = cfg[mod].fields.find((x) => x.id === "areaUnit")
+    if (f) f.opts = [{ id: "sqft", label: "Sq ft" }, { id: "gaj", label: "Gaj" }]
+  }
   return cfg
 }
 
@@ -71,7 +79,7 @@ async function signPaths(db: Db, paths: string[]): Promise<Record<string, string
 // ---------- inventory ----------
 export async function loadInventory(db: Db, maps: StatusMaps, ids?: string[]): Promise<Inventory[]> {
   if (ids && !ids.length) return []
-  let q = db.from("properties").select("*").order("created_at", { ascending: false })
+  let q = db.from("properties").select("*").is("deleted_at", null).order("created_at", { ascending: false })
   if (ids) q = q.in("id", ids)
   const props = must(await q) as Row[]
   if (!props.length) return []
@@ -96,9 +104,9 @@ export async function loadInventory(db: Db, maps: StatusMaps, ids?: string[]): P
       id: s(r, "id"), cat: s(r, "category") as Category, listing: s(r, "listing") as Listing, type: s(r, "property_type"),
       bhk: n(r, "bhk"), baths: n(r, "bathrooms"), floor: n(r, "floor_number"), tf: n(r, "total_floors"),
       hf: n(r, "house_floor_count"), floors: (r.floors as FloorLayout[] | null) ?? null,
-      area: n(r, "area"), areaUnit: s(r, "area_unit"), furn: ns(r, "furnishing"), parking: n(r, "parking"),
+      area: n(r, "area"), areaUnit: unit(r), furn: ns(r, "furnishing"), parking: n(r, "parking"),
       locality: s(r, "locality_id"), price: n(r, "price"), owner: s(r, "owner_name"), phone: s(r, "owner_phone"),
-      status: maps.keyById[s(r, "status_id")] ?? "Available", added: day(r, "created_at"),
+      status: maps.keyById[s(r, "status_id")] ?? "Available", added: day(r, "created_at"), slug: ns(r, "public_slug") ?? undefined,
       avail: ns(r, "availability") ?? undefined, availFrom: ns(r, "available_from") ?? undefined,
       photos, extra, cover, x: (r.custom as Record<string, Val>) ?? {},
     }
@@ -119,7 +127,7 @@ function toLog(rows: Row[], maps: StatusMaps): LogEntry[] {
 // ---------- property leads ----------
 export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promise<Lead[]> {
   if (ids && !ids.length) return []
-  let q = db.from("property_leads").select("*").order("created_at", { ascending: false })
+  let q = db.from("property_leads").select("*").is("deleted_at", null).order("created_at", { ascending: false })
   if (ids) q = q.in("id", ids)
   const leads = must(await q) as Row[]
   if (!leads.length) return []
@@ -137,7 +145,7 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
     id: s(r, "id"), name: s(r, "name"), phone: s(r, "phone"), cat: s(r, "category") as Category, intent: s(r, "intent") as Intent,
     req: {
       bhks: ((r.bhks as number[]) ?? []).map(Number), types: (r.property_types as string[]) ?? [],
-      minArea: Number(r.min_area ?? 0), areaUnit: s(r, "area_unit"), bMin: Number(r.budget_min ?? 0), bMax: Number(r.budget_max ?? 0),
+      minArea: Number(r.min_area ?? 0), areaUnit: unit(r), bMin: Number(r.budget_min ?? 0), bMax: Number(r.budget_max ?? 0),
       locs: (r.locality_ids as string[]) ?? [], floorPref: s(r, "floor_pref"), parking: r.needs_parking === true,
     },
     status: maps.keyById[s(r, "status_id")] ?? "New", added: day(r, "created_at"), follow: ns(r, "follow_up") ?? "", notes: "",
@@ -154,7 +162,7 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
 // ---------- loan leads ----------
 export async function loadLoans(db: Db, maps: StatusMaps, ids?: string[]): Promise<Loan[]> {
   if (ids && !ids.length) return []
-  let q = db.from("loan_leads").select("*").order("created_at", { ascending: false })
+  let q = db.from("loan_leads").select("*").is("deleted_at", null).order("created_at", { ascending: false })
   if (ids) q = q.in("id", ids)
   const loans = must(await q) as Row[]
   if (!loans.length) return []

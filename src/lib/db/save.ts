@@ -139,40 +139,34 @@ export async function saveLoans(db: Db, shop: string, maps: StatusMaps, list: Lo
 export { loadStatusMaps }
 
 // ---------- deleting ----------
-const NEED_SQL = "Delete is not switched on in the database yet. Run supabase/migrations/0004_delete.sql in the Supabase SQL Editor."
+const NEED_SQL = "Delete is not switched on in the database yet. Run supabase/migrations/0005_soft_delete.sql in the Supabase SQL Editor."
 
-// Delete the main row and make sure it really went (a missing rule would silently delete nothing)
-async function deleteMain(db: Db, table: string, ids: string[]) {
-  const found = (must(await db.from(table).select("id").in("id", ids)) as Row[]).length
+// Soft delete: the row stays in the database with a deleted_at time, and every list hides it.
+// We check that a row really changed (a missing column or rule would otherwise fail quietly).
+async function softDelete(db: Db, table: string, ids: string[]) {
+  const found = (must(await db.from(table).select("id").in("id", ids).is("deleted_at", null)) as Row[]).length
   if (!found) return
-  const gone = (must(await db.from(table).delete().in("id", ids).select("id")) as Row[]).length
-  if (gone < found) throw new Error(NEED_SQL)
+  const res = await db.from(table).update({ deleted_at: new Date().toISOString() }).in("id", ids).is("deleted_at", null).select("id")
+  if (res.error) throw new Error(NEED_SQL)
+  if ((res.data as Row[]).length < found) throw new Error(NEED_SQL)
 }
 
+// A deleted property leaves every lead's shortlist, so no lead keeps pointing at it
 export async function deleteInventory(db: Db, ids: string[]) {
   if (!ids.length) return
-  const photos = must(await db.from("property_photos").select("storage_path").in("property_id", ids)) as Row[]
   must(await db.from("lead_shortlist").delete().in("property_id", ids).select("id"))
-  must(await db.from("property_photos").delete().in("property_id", ids).select("id"))
-  await deleteMain(db, "properties", ids)
-  await removeFiles(db, photos.map((p) => s(p, "storage_path")))
+  await softDelete(db, "properties", ids)
 }
 
+// Deleting a lead writes a "Deleted" line to its history first, so there is a record of it
 export async function deleteLeads(db: Db, ids: string[]) {
   if (!ids.length) return
-  const stages = must(await db.from("deal_stages").select("id").in("lead_id", ids)) as Row[]
-  const sids = stages.map((x) => s(x, "id"))
-  const files = sids.length ? (must(await db.from("stage_files").select("storage_path").in("stage_id", sids)) as Row[]) : []
-  if (sids.length) must(await db.from("stage_files").delete().in("stage_id", sids).select("id"))
-  must(await db.from("deal_stages").delete().in("lead_id", ids).select("id"))
-  must(await db.from("lead_shortlist").delete().in("lead_id", ids).select("id"))
-  must(await db.from("activity_log").delete().in("property_lead_id", ids).select("id"))
-  await deleteMain(db, "property_leads", ids)
-  await removeFiles(db, files.map((f) => s(f, "storage_path")))
+  await softDelete(db, "property_leads", ids)
+  must(await db.from("activity_log").insert(ids.map((id) => ({ property_lead_id: id, entry_type: "remark", remark: "Deleted" }))).select("id"))
 }
 
 export async function deleteLoans(db: Db, ids: string[]) {
   if (!ids.length) return
-  must(await db.from("activity_log").delete().in("loan_lead_id", ids).select("id"))
-  await deleteMain(db, "loan_leads", ids)
+  await softDelete(db, "loan_leads", ids)
+  must(await db.from("activity_log").insert(ids.map((id) => ({ loan_lead_id: id, entry_type: "remark", remark: "Deleted" }))).select("id"))
 }

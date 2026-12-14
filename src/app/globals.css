@@ -22,6 +22,10 @@
   --color-brand-purple: #220135;
   --color-brand-coral: #eb493a;
   --color-brand-coral-hover: #d93a2b;
+  --color-danger: #c0261b; /* Delete buttons and red menu items */
+  --color-danger-hover: #a51f15;
+  --color-danger-soft: #fdeeec;
+  --color-link: #0b6fd3; /* link colour inside the WhatsApp message preview */
 
   /* Surfaces and lines (tints of #1A1A1A) */
   --color-surface-sidebar: #f8f8f8;

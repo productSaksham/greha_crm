@@ -1,116 +1,238 @@
 "use client"
 
 import { useState } from "react"
-import { ArrowLeft } from "lucide-react"
-import { toast } from "sonner"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { ArrowLeft, Bath, BedDouble, Car, Check, Layers, Maximize, Pencil, Repeat, Sofa, Trash2 } from "lucide-react"
+import { cn } from "cn"
+import type { Config, Inventory } from "@/lib/types"
 import { useStore } from "@/lib/store"
-import { galItems, propName, propShareText, typeLabel, money } from "@/lib/inventory"
+import { bhkLabel, floorTxt, galItems, money, parkTxt, areaTxt, typeLabel } from "@/lib/inventory"
 import { invValueText } from "@/lib/inventory-view"
-import { labelFor, locLabel } from "@/lib/fields"
-import { dateTxt, digits } from "@/lib/format"
+import { labelFor, locLabel, fieldOf } from "@/lib/fields"
+import { areaUnitText, dateTxt, digits, has } from "@/lib/format"
+import { Button } from "@/components/ui/button"
 import { LinkButton } from "@/components/ui/link-button"
-import { NativeSelect } from "@/components/ui/native-select"
-import { PageHeader } from "@/components/common/page-header"
-import { DeleteRecord } from "@/components/common/delete-record"
-import { Card } from "@/components/common/card"
 import { EmptyState } from "@/components/common/empty-state"
-import { PhotoGallery } from "./photo-gallery"
+import { DataTile, GlanceTile, TileGrid } from "@/components/common/data-tile"
+import { RowActionsMenu } from "@/components/common/row-actions-menu"
+import { WhatsAppIcon } from "@/components/common/whatsapp-icon"
+import { DeleteDialog } from "@/components/common/delete-dialog"
+import { StatusPill } from "@/components/records/status-pill"
+import { InventoryStatusDialog } from "@/components/records/status-dialogs"
+import { PhotoGalleryPage, usePhotosUrl } from "./photo-gallery"
+import { ShareDialog } from "./share-dialog"
+import { PhotoCover } from "./photo-cover"
 
-function WhatsAppIcon() {
-  // WhatsApp's own green: the one brand colour outside our tokens
+const TABS = [["overview", "Overview"], ["details", "Details"], ["owner", "Owner and history"]] as const
+const SKIP = ["type", "bhk", "baths", "areaUnit", "status"]
+const GROUP: Record<string, string> = { Location: "loc", "Size and floor": "size", Pricing: "price", Availability: "price", Owner: "owner" }
+
+interface Tile { id: string; label: string; value: string }
+interface Built { G: Record<"prop" | "loc" | "size" | "price" | "owner", Tile[]>; chips: { label: string; items: string[] }[]; about: string }
+
+// Sort a property's filled-in fields into tiles, chip lists and the description
+function build(cfg: Config, i: Inventory): Built {
+  const out: Built = { G: { prop: [], loc: [], size: [], price: [], owner: [] }, chips: [], about: "" }
+  const fs = cfg.inv.fields.filter((f) =>
+    !f.hidden && !SKIP.includes(f.id) && !(f.cat && f.cat !== i.cat) && !(f.listing && f.listing !== i.listing) &&
+    !(f.forTypes && !f.forTypes.includes(i.type)) && !(f.notTypes && f.notTypes.includes(i.type))
+  )
+  for (const f of fs) {
+    const t = invValueText(cfg, f, i)
+    if (!t) continue
+    const label = labelFor(f, { listing: i.listing }).replace(/\s*\(.*\)\s*$/, "")
+    if (f.type === "longtext") out.about = t
+    else if (f.type === "multi") out.chips.push({ label, items: t.split(/,\s*/) })
+    else out.G[(GROUP[f.section ?? ""] ?? "prop") as keyof Built["G"]].push({ id: f.id, label, value: t })
+  }
+  return out
+}
+
+function Tiles({ tiles }: { tiles: Tile[] }) {
+  if (!tiles.length) return null
   return (
-    <svg viewBox="0 0 24 24" className="size-4" style={{ fill: "#25D366" }} aria-hidden="true">
-      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
-    </svg>
+    <TileGrid>
+      {tiles.map((t) => <DataTile key={t.id} label={t.label}>{t.id === "phone" ? <a href={`tel:${digits(t.value)}`} className="text-inherit">{t.value}</a> : t.value}</DataTile>)}
+    </TileGrid>
   )
 }
 
-export function InventoryDetail({ id }: { id: string }) {
-  const { data, update } = useStore()
-  const cfg = data.cfg
-  const i = data.inv.find((x) => x.id === id)
-  const [gal, setGal] = useState<number | null>(null)
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return <section className="pb-7"><h2 className="mb-3.5 text-[17px] font-semibold tracking-tight text-text-primary">{title}</h2>{children}</section>
+}
 
+// Title: "3 BHK · Block B", "4 BHK, G+1", or "Shop" for commercial
+function titleLine(cfg: Config, i: Inventory) {
+  const size = i.type === "House"
+    ? [bhkLabel(cfg, i), (i.hf ?? 0) > 1 ? "G+" + ((i.hf ?? 1) - 1) : ""].filter(Boolean).join(", ")
+    : i.cat === "Residential" ? bhkLabel(cfg, i) : typeLabel(cfg, i)
+  const society = String(i.x.society ?? "")
+  return [size, society].filter(Boolean).join(" · ")
+}
+
+export function InventoryDetail({ id }: { id: string }) {
+  const { data } = useStore()
+  const cfg = data.cfg
+  const router = useRouter()
+  const pathname = usePathname()
+  const sp = useSearchParams()
+  const photos = usePhotosUrl()
+  const [shareOpen, setShareOpen] = useState(false)
+  const [statusOpen, setStatusOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  const i = data.inv.find((x) => x.id === id)
+
+  // Closing the delete window after the record is gone must not show "not found" first
   if (!i) return <EmptyState title="Property not found" text="It may have been removed."><LinkButton href="/inventory" variant="secondary">Back to inventory</LinkButton></EmptyState>
 
+  const tab = TABS.find((t) => t[0] === sp.get("tab"))?.[0] ?? "overview"
+  const setTab = (t: string) => router.replace(`${pathname}?tab=${t}`, { scroll: false })
   const items = galItems(cfg, i)
-  const fs = cfg.inv.fields.filter((f) =>
-    !f.hidden && f.id !== "status" && !(f.cat && f.cat !== i.cat) && !(f.listing && f.listing !== i.listing) &&
-    !(f.forTypes && !f.forTypes.includes(i.type)) && !(f.notTypes && f.notTypes.includes(i.type))
-  )
-  const shown = fs.filter((f) => f.req || invValueText(cfg, f, i))
-  const secs = [...new Set(shown.map((f) => f.section || "Details"))]
-  const statuses = cfg.inv.statuses.filter((s) => !s.archived || s.id === i.status)
-  const soldLabel = (s: { id: string; label: string }) => (s.id === "Sold / Rented" && s.label === "Sold / Rented" ? (i.listing === "Sale" ? "Sold" : "Rented") : s.label)
+  const D = build(cfg, i)
+  const shop = i.cat === "Commercial"
+  const soc = String(i.x.society ?? "")
+  const unit = areaUnitText(i.areaUnit)
+  const perUnit = i.listing === "Sale" && has(i.area) && (i.area ?? 0) > 0 ? Math.round(((i.price ?? 0) * 100000) / (i.area ?? 1)) : 0
+  const negotiable = String(i.x.priceNeg ?? "").toLowerCase() === "yes"
+  const baths = i.baths ?? 0
 
-  const setStatus = (v: string) => {
-    update((s) => { const r = s.inv.find((x) => x.id === id); if (r) r.status = v })
-    toast.success("Saved")
-  }
+  const facts: [React.ReactNode, string][] = []
+  if (!shop && has(i.bhk)) facts.push([<BedDouble key="b" />, bhkLabel(cfg, i)])
+  if (!shop && baths > 0) facts.push([<Bath key="t" />, baths + (baths > 1 ? " bathrooms" : " bathroom")])
+  if (areaTxt(i)) facts.push([<Maximize key="a" />, areaTxt(i)])
+  if (floorTxt(i)) facts.push([<Layers key="f" />, floorTxt(i)])
+  if (i.furn) facts.push([<Sofa key="s" />, i.furn])
+  if (has(i.parking) && parkTxt(cfg, i.parking)) facts.push([<Car key="c" />, parkTxt(cfg, i.parking)])
+
+  const addHref = `/inventory/${i.id}/edit?pane=photos`
+
+  // Desktop right column: just the cover photo, with the price under it
+  const photoCard = (
+    <aside className="hidden min-[860px]:sticky min-[860px]:top-5 min-[860px]:block">
+      <PhotoCover items={items} onOpen={() => photos.open("1", 0)} addHref={addHref} />
+      <div className="mt-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <b className="text-2xl font-semibold tracking-tight text-text-primary">{money(i)}</b>
+        <span className="type-small text-text-tertiary">{i.listing === "Sale" ? "For sale" : "For rent"}</span>
+        {perUnit > 0 && <span className="type-small text-text-tertiary">· ₹{perUnit.toLocaleString("en-IN")} per {unit}</span>}
+        {negotiable && <span className="rounded-full bg-surface-soft px-2.5 py-0.5 type-tiny font-medium text-text-secondary">Negotiable</span>}
+      </div>
+    </aside>
+  )
+
+  const actions = [
+    { label: "Edit property", icon: <Pencil />, onSelect: () => router.push(`/inventory/${i.id}/edit`) },
+    { label: "Change status", icon: <Repeat />, onSelect: () => setStatusOpen(true) },
+    { label: "Delete", icon: <Trash2 />, danger: true, divider: true, onSelect: () => setDeleteOpen(true) },
+  ]
 
   return (
     <>
-      <LinkButton variant="ghost" className="-ml-2 mb-4" href="/inventory"><ArrowLeft /> Inventory</LinkButton>
-      <PageHeader title={propName(cfg, i)} sub={`${typeLabel(cfg, i)} · ${locLabel(cfg, i.locality)} · ${i.listing === "Sale" ? "For sale" : "For rent"} · ${money(i)}`}>
-        <LinkButton variant="secondary" target="_blank" rel="noopener" href={`https://wa.me/?text=${encodeURIComponent(propShareText(cfg, i, locLabel(cfg, i.locality)))}`}><WhatsAppIcon /> WhatsApp</LinkButton>
-        <LinkButton variant="secondary" href={`/inventory/${i.id}/edit`}>Edit property</LinkButton>
-        <DeleteRecord mod="inv" id={i.id} name={propName(cfg, i)} />
-      </PageHeader>
-
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-        <div>
-          <Card title={"Photos" + (items.length ? ` (${items.length})` : "")}>
-            {items.length ? (
-              <>
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {items.map((x, n) => (
-                    <button key={x.k} onClick={() => setGal(n)} aria-label={"Open " + x.label} className="relative aspect-[4/3] overflow-hidden rounded-table border border-divider">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={x.url} alt={x.label} className="absolute inset-0 size-full object-cover" />
-                      <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/60 to-transparent px-2.5 pt-5 pb-2 text-left type-tiny text-white">{x.label}{n === 0 ? " · Cover" : ""}</span>
-                    </button>
-                  ))}
-                </div>
-                <div className="mt-3.5"><LinkButton size="sm" variant="secondary" href={`/inventory/${i.id}/edit?pane=photos`}>Add or change photos</LinkButton></div>
-              </>
-            ) : (
-              <EmptyState className="py-7" title="No photos yet" text="Add photos so buyers and renters can see the property.">
-                <LinkButton variant="secondary" href={`/inventory/${i.id}/edit?pane=photos`}>Add photos</LinkButton>
-              </EmptyState>
-            )}
-          </Card>
-          <Card title="Details">
-            {secs.map((sec) => (
-              <div key={sec}>
-                <h3 className="mt-6 mb-2.5 type-small font-semibold text-text-secondary first:mt-0">{sec}</h3>
-                <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3.5 gap-y-2 type-small">
-                  {shown.filter((f) => (f.section || "Details") === sec).map((f) => {
-                    const t = invValueText(cfg, f, i)
-                    return (
-                      <div key={f.id} className="contents">
-                        <dt className="text-text-tertiary">{labelFor(f, { listing: i.listing }).replace(/\s*\(.*\)\s*$/, "")}</dt>
-                        <dd className="m-0 text-text-secondary">
-                          {t ? (f.id === "phone" ? <a href={`tel:${digits(t)}`} className="text-inherit">{t}</a> : t) : <span className="type-tiny text-text-tertiary">Not added</span>}
-                        </dd>
-                      </div>
-                    )
-                  })}
-                </dl>
-              </div>
-            ))}
-          </Card>
+      <LinkButton variant="ghost" className="-ml-2 mb-3.5 max-[859px]:hidden" href="/inventory"><ArrowLeft /> Inventory</LinkButton>
+      {/* Phones: full-width photos with a round back button, and the title on a sheet that overlaps them */}
+      <div className="-mx-4 -mt-6 min-[860px]:hidden md:-mx-11 md:-mt-9">
+        <div className="relative">
+          <PhotoCover items={items} onOpen={() => photos.open("1", 0)} addHref={addHref} rounded={false} pillClass="bottom-9" empty="block" />
+          <button onClick={() => router.push("/inventory")} aria-label="Back to inventory" className="absolute top-3 left-3 grid size-[38px] place-items-center rounded-full bg-white text-text-primary shadow-md"><ArrowLeft className="size-[18px]" /></button>
         </div>
-        <div>
-          <Card title="Status">
-            <label htmlFor="ist" className="mb-1.5 block type-small text-text-tertiary">Current status</label>
-            <NativeSelect id="ist" value={i.status} onChange={(e) => setStatus(e.target.value)}>
-              {statuses.map((s) => <option key={s.id} value={s.id}>{soldLabel(s)}</option>)}
-            </NativeSelect>
-            <p className="mt-3.5 type-tiny text-text-tertiary">Added on {dateTxt(i.added)}. Only properties marked Available show up as matches for leads.</p>
-          </Card>
+        <div className="relative -mt-[22px] rounded-t-[22px] bg-white px-4 pt-5 pb-3">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="type-title text-text-primary">{titleLine(cfg, i)}</h1>
+            <StatusPill cfg={cfg} mod="inv" id={i.status} listing={i.listing} />
+          </div>
+          <p className="mt-1.5 text-[13.5px] text-text-tertiary">{[typeLabel(cfg, i), locLabel(cfg, i.locality), soc].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
-      <PhotoGallery items={items} index={gal} title="Photos" onIndex={setGal} onClose={() => setGal(null)} />
+      <div className="grid items-start gap-9 min-[860px]:grid-cols-[minmax(0,1fr)_320px] min-[1100px]:grid-cols-[minmax(0,1fr)_380px] max-[859px]:pb-20">
+        <div className="min-w-0">
+          <div className="flex items-start justify-between gap-4 max-[859px]:hidden">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="type-title text-text-primary">{titleLine(cfg, i)}</h1>
+                <StatusPill cfg={cfg} mod="inv" id={i.status} listing={i.listing} />
+              </div>
+              <p className="mt-1 text-[13.5px] text-text-tertiary">{[typeLabel(cfg, i), locLabel(cfg, i.locality), soc].filter(Boolean).join(" · ")}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <Button variant="secondary" size="icon" onClick={() => setShareOpen(true)} aria-label="Share on WhatsApp" title="Share on WhatsApp"><WhatsAppIcon className="size-5" /></Button>
+              <RowActionsMenu variant="toolbar" items={actions} />
+            </div>
+          </div>
+
+          <div role="tablist" className="sticky top-[env(safe-area-inset-top)] z-30 -mx-4 mb-6 flex gap-0.5 overflow-x-auto border-b border-divider bg-white px-4 min-[860px]:static min-[860px]:z-auto min-[860px]:mx-0 min-[860px]:mt-[18px] min-[860px]:px-0 [&_button]:min-h-11">
+            {TABS.map(([k, label]) => (
+              <button
+                key={k}
+                role="tab"
+                aria-selected={tab === k}
+                onClick={() => setTab(k)}
+                className={cn("-mb-px whitespace-nowrap border-b-2 px-3.5 py-3 type-small outline-none focus-visible:ring-3 focus-visible:ring-ring/40", tab === k ? "border-brand-purple font-semibold text-brand-purple" : "border-transparent font-medium text-text-tertiary hover:text-text-primary")}
+              >{label}</button>
+            ))}
+          </div>
+
+          {tab === "overview" && (
+            <>
+              {D.about && <Section title="About this property"><p className="max-w-[62ch] text-sm leading-relaxed text-text-secondary">{D.about}</p></Section>}
+              {facts.length > 0 && <Section title="At a glance"><TileGrid>{facts.map(([ic, t]) => <GlanceTile key={t} icon={ic}>{t}</GlanceTile>)}</TileGrid></Section>}
+              {D.G.loc.length > 0 && <Section title="Location"><Tiles tiles={D.G.loc} /></Section>}
+              {D.G.price.length > 0 && <Section title={i.listing === "Sale" ? "Price and availability" : "Rent and availability"}><Tiles tiles={D.G.price} /></Section>}
+            </>
+          )}
+          {tab === "details" && (
+            <>
+              {D.G.prop.length > 0 && <Section title="Property details"><Tiles tiles={D.G.prop} /></Section>}
+              {D.G.size.length > 0 && <Section title="Size and floor"><Tiles tiles={D.G.size} /></Section>}
+              {D.chips.length > 0 && (
+                <Section title="Features and amenities">
+                  {D.chips.map((c) => (
+                    <div key={c.label} className="mt-4 first:mt-0">
+                      <div className="mb-2 type-small font-semibold text-text-secondary">{c.label}</div>
+                      <div className="flex flex-wrap gap-2">
+                        {c.items.map((x) => <span key={x} className="inline-flex items-center gap-1.5 rounded-full bg-surface-soft px-3 py-1.5 type-small text-text-secondary"><Check className="size-3.5 text-brand-purple" />{x}</span>)}
+                      </div>
+                    </div>
+                  ))}
+                </Section>
+              )}
+              {!D.G.prop.length && !D.G.size.length && !D.chips.length && <p className="type-small text-text-tertiary">No extra details added yet.</p>}
+            </>
+          )}
+          {tab === "owner" && (
+            <>
+              <Section title="Owner">
+                <Tiles tiles={D.G.owner} />
+                <p className="mt-3 type-tiny text-text-tertiary">Owner details are private. They are never shown on the website or sent in the WhatsApp message.</p>
+              </Section>
+              <Section title="Listing">
+                <TileGrid>
+                  <DataTile label="Added on">{dateTxt(i.added)}</DataTile>
+                  <DataTile label="Status"><StatusPill cfg={cfg} mod="inv" id={i.status} listing={i.listing} /></DataTile>
+                </TileGrid>
+                <p className="mt-3 type-tiny text-text-tertiary">Only {fieldOf(cfg, "inv", "status") && cfg.inv.statuses.find((s) => s.id === "Available")?.label} properties show up as matches for leads.</p>
+              </Section>
+              {/* Activity history for this property is added in a later phase */}
+            </>
+          )}
+        </div>
+        {photoCard}
+      </div>
+      {/* Phones: price and actions stay at the bottom of the screen */}
+      <div className="fixed inset-x-0 bottom-0 z-40 flex items-center justify-between gap-3 border-t border-divider bg-white px-4 pt-2.5 pb-[calc(10px+env(safe-area-inset-bottom))] min-[860px]:hidden">
+        <div className="min-w-0">
+          <div className="text-[21px] leading-tight font-semibold tracking-tight text-text-primary">{money(i)}</div>
+          <div className="truncate text-xs text-text-tertiary">{i.listing === "Sale" ? "For sale" : "For rent"}{perUnit > 0 && ` · ₹${perUnit.toLocaleString("en-IN")} per ${unit}`}{negotiable && " · Negotiable"}</div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button variant="secondary" size="icon" className="size-[46px]" onClick={() => setShareOpen(true)} aria-label="Share on WhatsApp"><WhatsAppIcon className="size-5" /></Button>
+          <RowActionsMenu variant="toolbar" side="top" className="size-[46px]" items={actions} />
+        </div>
+      </div>
+      <ShareDialog id={i.id} open={shareOpen} onClose={() => setShareOpen(false)} />
+      <InventoryStatusDialog id={i.id} open={statusOpen} onClose={() => setStatusOpen(false)} />
+      <DeleteDialog mod="inv" id={i.id} open={deleteOpen} onClose={() => setDeleteOpen(false)} onDeleted={() => router.push("/inventory")} />
+      {photos.key === "1" && items.length > 0 && (
+        <PhotoGalleryPage items={items} index={photos.index} name={titleLine(cfg, i)} type={typeLabel(cfg, i)} onIndex={(n) => photos.setIndex("1", n)} onClose={photos.close} onAdd={() => router.push(addHref)} />
+      )}
     </>
   )
 }

@@ -1,6 +1,6 @@
 import type { Config, Inventory } from "./types"
 import { fieldOf, optLabel, optsOf, floorTotals, draftFloors, str, photosOf, type Draft } from "./fields"
-import { has, ord, lakhTxt, rupees } from "./format"
+import { has, ord, lakhTxt, rupees, areaBoth } from "./format"
 
 export const floorName = (k: number) => (k === 0 ? "Ground floor" : ord(k) + " floor")
 
@@ -17,7 +17,7 @@ export const bhkLabel = (cfg: Config, i: Inventory) => {
 export const titleOf = (cfg: Config, i: Inventory) =>
   i.cat === "Residential" ? bhkLabel(cfg, i) + " " + typeLabel(cfg, i) : typeLabel(cfg, i)
 export const areaTxt = (i: Inventory) =>
-  has(i.area) ? i.area + " " + (i.areaUnit === "sqyd" ? "sq yd" : "sq ft") : ""
+  has(i.area) ? areaBoth(i.area ?? 0, i.areaUnit) : ""
 export const floorTxt = (i: Inventory) => {
   if (i.type === "House") {
     return has(i.hf) ? ((i.hf ?? 0) > 1 ? "Ground + " + ((i.hf ?? 0) - 1) + ((i.hf ?? 0) > 2 ? " floors" : " floor") : "Ground floor") : ""
@@ -35,11 +35,6 @@ export function propName(cfg: Config, i: Inventory) {
   else size = areaTxt(i)
   const place = String(i.x.society ?? i.x.landmark ?? "")
   return [size, place].filter(Boolean).join(" · ")
-}
-
-// Message sent from the WhatsApp button on the property page. Edit this to change it.
-export function propShareText(cfg: Config, i: Inventory, locality: string) {
-  return `${titleOf(cfg, i)} ${i.listing === "Sale" ? "for sale" : "for rent"} in ${locality}\n${floorTxt(i)} · ${areaTxt(i)}\n${money(i)}\n– Greha`
 }
 
 // ---- photo spots ----
@@ -94,10 +89,9 @@ export function coverUrl(cfg: Config, i: Inventory) {
 }
 export function galItems(cfg: Config, i: Inventory) {
   const slots = slotsFor(cfg, countsOfRecord(i))
-  const items = [
-    ...slots.filter((s) => i.photos[s.id]).map((s) => ({ k: s.id, url: i.photos[s.id], label: s.label })),
-    ...i.extra.map((u, n) => ({ k: "x" + n, url: u, label: "Photo " + (n + 1) })),
-  ]
+  const named = slots.filter((s) => i.photos[s.id]).map((s) => ({ k: s.id, url: i.photos[s.id], label: s.label }))
+  // A photo with no spot is "Photo 7", "Photo 8"... counting on after the named ones
+  const items = [...named, ...i.extra.map((u, n) => ({ k: "x" + n, url: u, label: "Photo " + (named.length + n + 1) }))]
   const c = coverKeyOf(i, slots)
   const ci = items.findIndex((x) => x.k === c)
   if (ci > 0) items.unshift(items.splice(ci, 1)[0])

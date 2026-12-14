@@ -21,7 +21,7 @@ const buttonVariants = cva(
         outline:
           "bg-surface-soft text-text-secondary type-body font-medium hover:bg-surface-hover",
         destructive:
-          "bg-brand-coral text-white type-body font-semibold hover:bg-brand-coral-hover",
+          "bg-danger text-white type-body font-semibold hover:bg-danger-hover",
         link: "text-text-primary underline-offset-4 hover:underline",
       },
       size: {

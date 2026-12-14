@@ -108,6 +108,8 @@ export interface Inventory {
   phone: string
   status: string
   added: string
+  // Short random code for the public link. Made by the database, so it is empty until the first save.
+  slug?: string
   avail?: string
   availFrom?: string
   photos: Record<string, string>

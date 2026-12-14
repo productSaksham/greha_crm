@@ -2,6 +2,7 @@ import type { Config, Lead } from "./types"
 import { customText, fieldOf, locLabel, optLabel } from "./fields"
 import { typeLabel } from "./inventory"
 import { budgetTxt } from "./matching"
+import { areaBoth } from "./format"
 
 export function leadTypeTxt(cfg: Config, l: Lead) {
   const ts = l.req.types.map((t) => typeLabel(cfg, { type: t }))
@@ -10,7 +11,7 @@ export function leadTypeTxt(cfg: Config, l: Lead) {
 export function leadSizeTxt(cfg: Config, l: Lead) {
   const r = l.req
   const bhk = l.cat === "Residential" && r.bhks.length ? r.bhks.map((b) => optLabel(cfg, fieldOf(cfg, "lead", "bhks"), b)).join(" or ") : ""
-  const area = r.minArea ? r.minArea + "+ " + (r.areaUnit === "sqyd" ? "sq yd" : "sq ft") : ""
+  const area = r.minArea ? areaBoth(r.minArea, r.areaUnit) + " or more" : ""
   return [bhk, area].filter(Boolean).join(" · ") || "Any size"
 }
 export const leadLocTxt = (cfg: Config, l: Lead) => {
@@ -29,7 +30,7 @@ export function reqLines(cfg: Config, L: Lead): [string, string][] {
     switch (f.id) {
       case "bhks": v = r.bhks.length ? r.bhks.map((b) => optLabel(cfg, f, b)).join(", ") : "Any size"; break
       case "types": v = r.types.length ? r.types.map((t) => optLabel(cfg, f, t)).join(", ") : "Any type"; break
-      case "minArea": v = r.minArea ? r.minArea + " " + (r.areaUnit === "sqyd" ? "sq yd" : "sq ft") + " or more" : "Any"; break
+      case "minArea": v = r.minArea ? areaBoth(r.minArea, r.areaUnit) + " or more" : "Any"; break
       case "bMax": out.push(["Budget", budgetTxt(L)]); continue
       case "locs": v = r.locs.length ? r.locs.map((x) => locLabel(cfg, x)).join(", ") : "Any locality"; break
       case "floorPref": v = optLabel(cfg, f, r.floorPref); break

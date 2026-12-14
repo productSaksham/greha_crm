@@ -143,15 +143,16 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       <Button onClick={save}>Save changes</Button>
     </div>
   ) : (
-    <div className="mt-8 flex items-center justify-between gap-2.5 border-t border-divider pt-5">
+    <div className="mt-8 flex items-center justify-end gap-2 border-t border-divider pt-5">
       {idx === 0 ? <Button variant="ghost" onClick={() => router.push(BACK[mod])}>Cancel</Button> : <Button variant="ghost" onClick={() => go(idx - 1)}>Back</Button>}
       {cur.kind === "pick" ? (
         <Button disabled={!str(d, cur.field ?? "")} onClick={() => go(idx + 1)}>Next</Button>
       ) : (
-        <div className="flex gap-2">
-          {!last && <Button variant={complete ? "secondary" : "default"} onClick={() => go(idx + 1)}>Next</Button>}
-          {(complete || last) && <Button onClick={save}>{saveText}</Button>}
-        </div>
+        <>
+          {/* New property: Next stays the main button until the last step, so photos are never skipped by accident */}
+          {!last && <Button variant={complete && mod !== "inv" ? "secondary" : "default"} onClick={() => go(idx + 1)}>Next</Button>}
+          {(complete || last) && <Button variant={!last && mod === "inv" ? "secondary" : "default"} onClick={save}>{saveText}</Button>}
+        </>
       )}
     </div>
   )
