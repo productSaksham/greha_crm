@@ -31,6 +31,9 @@ function usePrepared(url?: string) {
   return cache.get(url) ?? null
 }
 
+// Only phones and tablets use the share sheet. A Mac also offers one, but it has no WhatsApp in it.
+const isTouchDevice = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches
+
 const isMac = () => typeof navigator !== "undefined" && /Mac/i.test(navigator.platform)
 
 // "Share on WhatsApp": shows the message as it will look, then opens WhatsApp
@@ -64,10 +67,10 @@ function ShareBody({ id, onClose }: { id: string; onClose: () => void }) {
       // No photo: just open WhatsApp with the text
       if (!coverUrl) { openChat(); onClose(); return }
       const { jpeg, png } = (await prep) ?? { jpeg: null, png: null }
-      // Phone: the share sheet sends photo and text together
+      // Phone or tablet: the share sheet sends photo and text together
       if (jpeg) {
         const file = new File([jpeg], "property.jpg", { type: "image/jpeg" })
-        if (typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
+        if (isTouchDevice() && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) {
           try { await navigator.share({ files: [file], text }); onClose() }
           catch (e) { if (!(e instanceof DOMException && e.name === "AbortError")) toast.error("Could not open the share sheet.") }
           return
