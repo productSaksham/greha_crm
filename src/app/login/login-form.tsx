@@ -11,8 +11,8 @@ export function LoginForm() {
     <form action={action} className="grid gap-4 rounded-card border border-divider p-6">
       <h1 className="type-section text-text-primary">Log in</h1>
       <div>
-        <label htmlFor="email" className="mb-1.5 block type-small text-text-tertiary">Email</label>
-        <Input id="email" name="email" type="email" autoComplete="email" required />
+        <label htmlFor="username" className="mb-1.5 block type-small text-text-tertiary">Username</label>
+        <Input id="username" name="username" type="text" autoComplete="username" autoCapitalize="none" spellCheck={false} required />
       </div>
       <div>
         <label htmlFor="password" className="mb-1.5 block type-small text-text-tertiary">Password</label>

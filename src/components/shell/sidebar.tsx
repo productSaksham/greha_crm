@@ -46,7 +46,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         {link("/home", "Home", House)}
         {SECTIONS.map((s) => (
           <Fragment key={s.label}>
-            <div className="px-2.5 pt-[30px] pb-1 text-[11.5px] leading-[1.55] font-medium tracking-[0.01em] text-text-tertiary first:pt-0.5">{s.label}</div>
+            <div className="-mx-3.5 mt-3 border-t border-divider px-6 pt-3.5 pb-1 text-[11.5px] leading-[1.55] font-medium tracking-[0.01em] text-text-tertiary">{s.label}</div>
             {s.items.map((i) => link(i.href, i.label, i.icon))}
           </Fragment>
         ))}
