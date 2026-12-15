@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
   if (!user && onLogin) return response
 
   const url = request.nextUrl.clone()
-  url.pathname = user ? "/inventory" : "/login"
+  url.pathname = user ? "/home" : "/login"
   const redirect = NextResponse.redirect(url)
   // keep the refreshed session cookies on the redirect
   response.cookies.getAll().forEach((c) => redirect.cookies.set(c))

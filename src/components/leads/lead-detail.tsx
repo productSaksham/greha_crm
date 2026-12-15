@@ -14,6 +14,7 @@ import { EmptyState } from "@/components/common/empty-state"
 import { StatusAndActivity } from "@/components/records/status-activity"
 import { DealStages } from "@/components/records/deal-stages"
 import { MatchCard } from "./match-parts"
+import { CommissionCard, DocumentsCard } from "./lead-deal-cards"
 
 export function LeadDetail({ id }: { id: string }) {
   const { data } = useStore()
@@ -22,7 +23,7 @@ export function LeadDetail({ id }: { id: string }) {
   if (!L) return <EmptyState title="Lead not found" text="It may have been removed."><LinkButton href="/leads" variant="secondary">Back to leads</LinkButton></EmptyState>
 
   const ms = matchFor(data.inv, L)
-  const deal = L.status === "Confirmed" || L.status === "Commission"
+  const deal = ["Confirmed", "Registry", "Commission"].includes(L.status)
 
   return (
     <>
@@ -33,6 +34,8 @@ export function LeadDetail({ id }: { id: string }) {
       </PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div>
+          <CommissionCard lead={L} />
+          <DocumentsCard kind="lead" rec={L} />
           {deal && <DealStages lead={L} />}
           <Card title="Requirement">
             <KeyValues rows={reqLines(cfg, L)} />

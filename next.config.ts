@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     // Saving a property sends its photos along, so allow bigger requests
-    serverActions: { bodySizeLimit: "30mb" },
+    serverActions: { bodySizeLimit: "60mb" },
   },
   turbopack: {
     rules: {

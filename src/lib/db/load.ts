@@ -1,5 +1,5 @@
 import "server-only"
-import type { AppData, Category, Config, Field, FloorLayout, Inventory, Intent, Lead, Listing, LogEntry, Loan, Module, Option, Stage, StageFile, Val } from "@/lib/types"
+import type { AppData, Category, DocStage, LeadDeal, LeadDoc, Config, Field, FloorLayout, Inventory, Intent, Lead, Listing, LogEntry, Loan, Module, Option, Stage, StageFile, Val } from "@/lib/types"
 import type { StatusHue } from "@/lib/status-hues"
 import { defaultConfig } from "@/lib/defaults"
 import { createClient } from "@/lib/supabase/server"
@@ -120,10 +120,18 @@ function toLog(rows: Row[], maps: StatusMaps): LogEntry[] {
   return rows
     .sort((a, b) => s(b, "created_at").localeCompare(s(a, "created_at")))
     .map((r): LogEntry => ({
-      id: s(r, "id"), date: day(r, "created_at"), type: s(r, "entry_type") as LogEntry["type"],
+      id: s(r, "id"), date: day(r, "created_at"), at: s(r, "created_at"), type: s(r, "entry_type") as LogEntry["type"],
       from: maps.keyById[s(r, "from_status_id")], to: maps.keyById[s(r, "to_status_id")],
       remark: s(r, "remark"), amount: Number(r.commission_amount ?? 0),
     }))
+}
+
+// Documents of a lead (property or loan)
+function toDocs(rows: Row[], urls: Record<string, string>): LeadDoc[] {
+  return rows.map((d): LeadDoc => ({
+    id: s(d, "id"), title: s(d, "title"), stage: s(d, "stage") as DocStage, date: day(d, "uploaded_at"), name: s(d, "file_name"),
+    type: s(d, "mime_type") === "application/pdf" ? "pdf" : "image", size: Number(d.size ?? 0), url: urls[s(d, "file_path")] ?? "",
+  }))
 }
 
 // ---------- property leads ----------
@@ -134,14 +142,16 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
   const leads = must(await q) as Row[]
   if (!leads.length) return []
   const lids = leads.map((l) => s(l, "id"))
-  const [sl, log, st] = await Promise.all([
+  const [sl, log, st, dc] = await Promise.all([
     db.from("lead_shortlist").select("*").in("lead_id", lids),
     db.from("activity_log").select("*").in("property_lead_id", lids),
     db.from("deal_stages").select("*").in("lead_id", lids).order("sort_order"),
+    db.from("lead_documents").select("*").in("lead_id", lids).eq("lead_type", "property").is("deleted_at", null).order("uploaded_at"),
   ])
+  const docs = must(dc) as Row[]
   const stages = must(st) as Row[]
   const files = stages.length ? (must(await db.from("stage_files").select("*").in("stage_id", stages.map((x) => s(x, "id")))) as Row[]) : []
-  const urls = await signPaths(db, files.map((f) => s(f, "storage_path")))
+  const urls = await signPaths(db, [...files.map((f) => s(f, "storage_path")), ...docs.map((f) => s(f, "file_path"))])
 
   return leads.map((r): Lead => ({
     id: s(r, "id"), name: s(r, "name"), phone: s(r, "phone"), cat: s(r, "category") as Category, intent: s(r, "intent") as Intent,
@@ -153,6 +163,13 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
     status: maps.keyById[s(r, "status_id")] ?? "New", added: day(r, "created_at"), follow: ns(r, "follow_up") ?? "", notes: "",
     short: ((sl.data ?? []) as Row[]).filter((x) => x.lead_id === r.id).map((x) => s(x, "property_id")),
     x: (r.custom as Record<string, Val>) ?? {},
+    deal: {
+      commissionFrom: (ns(r, "commission_from") ?? "") as LeadDeal["commissionFrom"], buyer: n(r, "commission_buyer"), seller: n(r, "commission_seller"),
+      value: n(r, "deal_value"), registryDate: ns(r, "registry_date") ?? "", received: n(r, "received_amount"),
+      receivedDate: ns(r, "received_date") ?? "", mode: ns(r, "payment_mode") ?? "",
+    },
+    lostReason: ns(r, "lost_reason") ?? "", lostNote: ns(r, "lost_note") ?? "",
+    docs: toDocs(docs.filter((d) => d.lead_id === r.id), urls),
     log: toLog(((log.data ?? []) as Row[]).filter((x) => x.property_lead_id === r.id), maps),
     stages: stages.filter((x) => x.lead_id === r.id).map((x): Stage => ({
       id: s(x, "id"), date: s(x, "stage_date"), title: s(x, "title"), desc: s(x, "description"),
@@ -168,12 +185,20 @@ export async function loadLoans(db: Db, maps: StatusMaps, ids?: string[]): Promi
   if (ids) q = q.in("id", ids)
   const loans = must(await q) as Row[]
   if (!loans.length) return []
-  const log = must(await db.from("activity_log").select("*").in("loan_lead_id", loans.map((l) => s(l, "id")))) as Row[]
+  const lids = loans.map((l) => s(l, "id"))
+  const log = must(await db.from("activity_log").select("*").in("loan_lead_id", lids)) as Row[]
+  const docs = must(await db.from("lead_documents").select("*").in("lead_id", lids).eq("lead_type", "loan").is("deleted_at", null).order("uploaded_at")) as Row[]
+  const urls = await signPaths(db, docs.map((d) => s(d, "file_path")))
   return loans.map((r): Loan => ({
     id: s(r, "id"), name: s(r, "name"), phone: s(r, "phone"), loanType: s(r, "loan_type"), amount: n(r, "amount_lakh"),
     employment: s(r, "employment"), income: n(r, "monthly_income"), pincode: s(r, "pincode"), location: s(r, "location"),
     status: maps.keyById[s(r, "status_id")] ?? "New", notes: "", added: day(r, "created_at"),
     x: (r.custom as Record<string, Val>) ?? {}, stages: [],
+    deal: {
+      disbursed: n(r, "disbursed_amount"), disbursedDate: ns(r, "disbursed_date") ?? "", commission: n(r, "commission_amount"),
+      received: n(r, "received_amount"), receivedDate: ns(r, "received_date") ?? "", mode: ns(r, "payment_mode") ?? "",
+    },
+    docs: toDocs(docs.filter((d) => d.lead_id === r.id), urls),
     log: toLog(log.filter((x) => x.loan_lead_id === r.id), maps),
   }))
 }

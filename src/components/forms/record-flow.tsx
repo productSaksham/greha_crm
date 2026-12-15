@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Check } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
-import type { Inventory, Lead, Loan, Module } from "@/lib/types"
+import { blankDeal, blankLoanDeal, type Inventory, type Lead, type Loan, type Module } from "@/lib/types"
 import { useStore } from "@/lib/store"
 import { blankData, missing, str, floorsOf, draftFloors, type Draft, type DraftVal } from "@/lib/fields"
 import { panesFor, paneDone, pickValueText, type Pane } from "@/lib/flow"
@@ -26,6 +26,8 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
   const { data, update, uid } = useStore()
   const cfg = data.cfg
   const isEdit = id !== undefined
+  // Opened from the Home quick actions: Cancel goes back to Home
+  const back = !isEdit && sp.get("from") === "home" ? "/home" : BACK[mod]
 
   const [d, setD] = useState<Draft>(() => {
     if (!isEdit) return blankData(cfg, mod)
@@ -105,7 +107,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       let L = s.leads.find((l) => l.id === id)
       if (!L) {
         newId = uid()
-        L = { id: newId, status: "New", added: todayIso(), notes: "", short: [], log: [], stages: [], x: {} } as unknown as Lead
+        L = { id: newId, status: "New", added: todayIso(), notes: "", short: [], log: [], stages: [], deal: blankDeal(), lostReason: "", lostNote: "", docs: [], x: {} } as unknown as Lead
         s.leads.unshift(L)
       }
       applyLead(s.cfg, L, d)
@@ -119,7 +121,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       let R = s.loans.find((l) => l.id === id)
       if (!R) {
         newId = uid()
-        R = { id: newId, status: "New", added: todayIso(), notes: "", log: [], stages: [], x: {} } as unknown as Loan
+        R = { id: newId, status: "New", added: todayIso(), notes: "", log: [], stages: [], deal: blankLoanDeal(), docs: [], x: {} } as unknown as Loan
         s.loans.unshift(R)
       }
       applyLoan(s.cfg, R, d)
@@ -138,13 +140,13 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
 
   const foot = isEdit ? (
     <div className="mt-8 flex items-center justify-end gap-2.5 border-t border-divider pt-5">
-      <Button variant="ghost" className="mr-auto" onClick={() => router.push(BACK[mod])}>Cancel</Button>
+      <Button variant="ghost" className="mr-auto" onClick={() => router.push(back)}>Cancel</Button>
       {!last && <Button variant="secondary" onClick={() => go(idx + 1)}>Next</Button>}
       <Button onClick={save}>Save changes</Button>
     </div>
   ) : (
     <div className="mt-8 flex items-center justify-end gap-2 border-t border-divider pt-5">
-      {idx === 0 ? <Button variant="ghost" onClick={() => router.push(BACK[mod])}>Cancel</Button> : <Button variant="ghost" onClick={() => go(idx - 1)}>Back</Button>}
+      {idx === 0 ? <Button variant="ghost" onClick={() => router.push(back)}>Cancel</Button> : <Button variant="ghost" onClick={() => go(idx - 1)}>Back</Button>}
       {cur.kind === "pick" ? (
         <Button disabled={!str(d, cur.field ?? "")} onClick={() => go(idx + 1)}>Next</Button>
       ) : (
@@ -159,7 +161,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
 
   return (
     <div className="max-w-[1040px]">
-      <Button variant="ghost" className="-ml-2 mb-6" onClick={() => router.push(BACK[mod])}><ArrowLeft /> Cancel</Button>
+      <Button variant="ghost" className="-ml-2 mb-6" onClick={() => router.push(back)}><ArrowLeft /> Cancel</Button>
       <div className="grid gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14">
         <aside className="md:sticky md:top-6 md:self-start">
           <p className="mb-3.5 ml-2.5 hidden type-small text-text-tertiary md:block">{head}</p>

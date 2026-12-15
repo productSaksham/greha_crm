@@ -11,6 +11,7 @@ import { DeleteRecord } from "@/components/common/delete-record"
 import { Card } from "@/components/common/card"
 import { EmptyState } from "@/components/common/empty-state"
 import { StatusAndActivity } from "@/components/records/status-activity"
+import { DocumentsCard, LoanCommissionCard } from "@/components/leads/lead-deal-cards"
 
 export function LoanDetail({ id }: { id: string }) {
   const { data } = useStore()
@@ -27,6 +28,7 @@ export function LoanDetail({ id }: { id: string }) {
         <DeleteRecord mod="loan" id={R.id} name={R.name} />
       </PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div>
         <Card title="Loan details">
           <dl className="grid grid-cols-[130px_minmax(0,1fr)] gap-x-3.5 gap-y-2 type-small">
             {rows.map((f) => {
@@ -41,6 +43,9 @@ export function LoanDetail({ id }: { id: string }) {
           </dl>
           <div className="mt-4"><LinkButton size="sm" variant="secondary" href={`/loans/${R.id}/edit`}>Edit details</LinkButton></div>
         </Card>
+        <LoanCommissionCard loan={R} />
+        <DocumentsCard kind="loan" rec={R} />
+        </div>
         <div><StatusAndActivity kind="loan" rec={R} /></div>
       </div>
     </>

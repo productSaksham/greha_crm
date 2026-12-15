@@ -19,7 +19,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   if (error) {
     return { error: error.code === "invalid_credentials" ? "Email or password is not correct." : "Could not log in. Please try again." }
   }
-  redirect("/inventory")
+  redirect("/home")
 }
 
 export async function logout() {

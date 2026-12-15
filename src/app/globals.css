@@ -25,6 +25,7 @@
   --color-danger: #c0261b; /* Delete buttons and red menu items */
   --color-danger-hover: #a51f15;
   --color-danger-soft: #fdeeec;
+  --color-success: #1a7f37; /* "extra" amounts, good news */
   --color-link: #0b6fd3; /* link colour inside the WhatsApp message preview */
 
   /* Surfaces and lines (tints of #1A1A1A) */

@@ -1,7 +1,7 @@
 import "server-only"
-import type { Config, Inventory, Lead, Loan, LogEntry, Module } from "@/lib/types"
+import type { Config, Inventory, Lead, LeadDoc, Loan, LogEntry, Module } from "@/lib/types"
 import { DB_MODULE, must, s, type Db, type Row } from "./common"
-import { keepOrUpload, removeFiles } from "./files"
+import { checkDocument, keepOrUpload, removeFiles, uploadDocument } from "./files"
 import { loadStatusMaps, type StatusMaps } from "./load"
 
 export interface Changes { cfg?: Config; inv?: Inventory[]; leads?: Lead[]; loans?: Loan[]; del?: { inv?: string[]; leads?: string[]; loans?: string[] } }
@@ -58,6 +58,9 @@ export async function saveInventory(db: Db, shop: string, maps: StatusMaps, list
   }
 }
 
+// Money is stored as whole rupees
+const whole = (v: number | null) => (v === null || v === undefined ? null : Math.round(v))
+
 // ---------- history ----------
 async function saveLog(db: Db, shop: string, maps: StatusMaps, owner: { property_lead_id?: string; loan_lead_id?: string }, log: LogEntry[]) {
   const col = owner.property_lead_id ? "property_lead_id" : "loan_lead_id"
@@ -76,11 +79,16 @@ export async function saveLeads(db: Db, shop: string, maps: StatusMaps, list: Le
   for (const l of list) {
     const status = maps.idByKey.lead[l.status]
     if (!status) throw new Error(`Unknown lead status: ${l.status}`)
+    checkNewDocs(l.docs)
     must(await db.from("property_leads").upsert({
       id: l.id, shop_id: shop, name: l.name, phone: l.phone, category: l.cat, intent: l.intent,
       bhks: l.req.bhks, property_types: l.req.types, min_area: l.req.minArea || 0, area_unit: l.req.areaUnit || "sqft",
       budget_min: l.req.bMin || 0, budget_max: l.req.bMax || 0, locality_ids: l.req.locs, floor_pref: l.req.floorPref || "Any",
       needs_parking: l.req.parking, status_id: status, follow_up: none(l.follow), custom: l.x,
+      commission_from: none(l.deal.commissionFrom), commission_buyer: whole(l.deal.buyer), commission_seller: whole(l.deal.seller),
+      total_commission: l.deal.commissionFrom ? (whole(l.deal.buyer) ?? 0) + (whole(l.deal.seller) ?? 0) : null, deal_value: whole(l.deal.value),
+      registry_date: none(l.deal.registryDate), received_amount: whole(l.deal.received), received_date: none(l.deal.receivedDate), payment_mode: none(l.deal.mode),
+      lost_reason: none(l.lostReason), lost_note: none(l.lostNote),
     }).select("id"))
 
     // Shortlist: add new, remove dropped
@@ -92,6 +100,34 @@ export async function saveLeads(db: Db, shop: string, maps: StatusMaps, list: Le
 
     await saveLog(db, shop, maps, { property_lead_id: l.id }, l.log)
     await saveStages(db, shop, l)
+    await saveDocs(db, shop, "property", l.id, l.docs)
+  }
+}
+
+// Check every new document BEFORE anything is saved, so a refused file never leaves a half-done status change
+function checkNewDocs(docs: LeadDoc[]) {
+  for (const d of docs) {
+    if (!d.url.startsWith("data:")) continue
+    if (!d.title.trim()) throw new Error("Give each document a title and choose its file, or remove the empty row.")
+    checkDocument(d.url)
+  }
+}
+
+// Documents (property and loan leads): new ones are checked and uploaded.
+// A removed one is only marked deleted (soft delete); its file stays in storage.
+async function saveDocs(db: Db, shop: string, type: "property" | "loan", leadId: string, docs: LeadDoc[]) {
+  const have = must(await db.from("lead_documents").select("id").eq("lead_id", leadId).eq("lead_type", type).is("deleted_at", null)) as Row[]
+  const gone = have.filter((h) => !docs.some((d) => d.id === s(h, "id"))).map((g) => s(g, "id"))
+  if (gone.length) must(await db.from("lead_documents").update({ deleted_at: new Date().toISOString() }).in("id", gone).select("id"))
+  const known = new Set(have.map((h) => s(h, "id")))
+  for (const d of docs) {
+    if (known.has(d.id) || !d.url.startsWith("data:")) continue
+    if (!d.title.trim()) throw new Error("Give each document a title and choose its file, or remove the empty row.")
+    const up = await uploadDocument(db, d.url, `${shop}/${type}-leads/${leadId}/docs`, d.id)
+    must(await db.from("lead_documents").insert({
+      id: d.id, shop_id: shop, lead_type: type, lead_id: leadId, title: d.title.trim(), stage: d.stage, file_name: d.name,
+      mime_type: up.mime, size: d.size, file_path: up.path,
+    }).select("id"))
   }
 }
 
@@ -127,12 +163,16 @@ export async function saveLoans(db: Db, shop: string, maps: StatusMaps, list: Lo
   for (const l of list) {
     const status = maps.idByKey.loan[l.status]
     if (!status) throw new Error(`Unknown loan status: ${l.status}`)
+    checkNewDocs(l.docs)
     must(await db.from("loan_leads").upsert({
       id: l.id, shop_id: shop, name: l.name, phone: l.phone, loan_type: l.loanType, amount_lakh: l.amount,
       employment: none(l.employment), monthly_income: l.income, pincode: none(l.pincode), location: none(l.location),
       status_id: status, custom: l.x,
+      disbursed_amount: whole(l.deal.disbursed), disbursed_date: none(l.deal.disbursedDate), commission_amount: whole(l.deal.commission),
+      received_amount: whole(l.deal.received), received_date: none(l.deal.receivedDate), payment_mode: none(l.deal.mode),
     }).select("id"))
     await saveLog(db, shop, maps, { loan_lead_id: l.id }, l.log)
+    await saveDocs(db, shop, "loan", l.id, l.docs)
   }
 }
 

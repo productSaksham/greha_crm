@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { toast } from "sonner"
 import type { Lead, Loan } from "@/lib/types"
 import { useStore } from "@/lib/store"
@@ -13,8 +13,9 @@ import { Textarea } from "@/components/ui/textarea"
 import { NativeSelect } from "@/components/ui/native-select"
 import { Modal } from "@/components/common/modal"
 import { StatusPill } from "./status-pill"
+import { LOAN_STAGE_STATUSES, LeadStageModal, LoanStageModal, STAGE_STATUSES, type LoanStageStatus, type StageStatus } from "@/components/leads/lead-status-modals"
 
-const COMMISSION = "Commission"
+const LOST_REASONS = ["Bought elsewhere", "Budget mismatch", "Not serious", "Deal broke", "Other"]
 
 // "Change status" window for a property: pick one status from a list
 export function InventoryStatusDialog({ id, open, onClose }: { id: string; open: boolean; onClose: () => void }) {
@@ -68,71 +69,115 @@ function InventoryBody({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 // "Change status" or "Add remark" window for a lead or loan lead. Writes an entry to its activity log.
+// Statuses that need money details (property: Confirmed, Registry done, Commission received; loan: Disbursed,
+// Commission received) hand over to their own window after "Save".
 export function RecordStatusDialog({ kind, id, mode, open, onClose }: { kind: "lead" | "loan"; id: string; mode: "status" | "remark"; open: boolean; onClose: () => void }) {
-  const { data } = useStore()
+  const { data, role } = useStore()
   const rec = (kind === "lead" ? data.leads : data.loans).find((x) => x.id === id)
+  const [stage, setStage] = useState<{ to: string; remark: string } | null>(null)
+  // What the plain window starts with (after coming back from a money window)
+  const [pre, setPre] = useState<{ to: string; remark: string } | null>(null)
+  const owner = role === "owner"
+  const stages = kind === "lead" ? STAGE_STATUSES : LOAN_STAGE_STATUSES
+  const options = rec ? data.cfg[kind].statuses.filter((s) => !s.archived || s.id === rec.status).map((s) => ({ id: s.id, label: s.label })) : []
+  const done = () => { setStage(null); setPre(null); onClose() }
+  // Choosing another status inside a money window: money statuses stay there, the rest go back to the plain window
+  const switchTo = (to: string, remark: string) => {
+    if (stages.includes(to) && to !== rec?.status) setStage({ to, remark })
+    else { setPre({ to, remark }); setStage(null) }
+  }
   return (
-    <Modal open={open && !!rec} onClose={onClose} title={mode === "remark" ? "Add remark" : "Change status"} sub={rec?.name}>
-      {rec && <RecordBody kind={kind} rec={rec} mode={mode} onClose={onClose} />}
-    </Modal>
+    <>
+      {open && rec && !stage && <RecordBody key={pre?.to ?? "start"} kind={kind} rec={rec} mode={mode} start={pre} onClose={done} onStage={(to, remark) => setStage({ to, remark })} />}
+      {kind === "lead" && rec && stage && (
+        <LeadStageModal lead={rec as Lead} to={stage.to as StageStatus} remark={stage.remark} owner={owner} options={options} onSwitch={switchTo} open onClose={done} onSaved={() => setStage(null)} />
+      )}
+      {kind === "loan" && rec && stage && (
+        <LoanStageModal loan={rec as Loan} to={stage.to as LoanStageStatus} remark={stage.remark} owner={owner} options={options} onSwitch={switchTo} open onClose={done} onSaved={() => setStage(null)} />
+      )}
+    </>
   )
 }
 
-function RecordBody({ kind, rec, mode, onClose }: { kind: "lead" | "loan"; rec: Lead | Loan; mode: "status" | "remark"; onClose: () => void }) {
-  const { data, role, update, uid } = useStore()
-  const owner = role === "owner"
-  const [to, setTo] = useState(rec.status)
-  const [remark, setRemark] = useState("")
-  const [amount, setAmount] = useState("")
+function RecordBody({ kind, rec, mode, start, onClose, onStage }: { kind: "lead" | "loan"; rec: Lead | Loan; mode: "status" | "remark"; start: { to: string; remark: string } | null; onClose: () => void; onStage: (to: string, remark: string) => void }) {
+  const { data, update, uid } = useStore()
+  const busy = useRef(false)
+  const [to, setTo] = useState(start?.to ?? rec.status)
+  const [remark, setRemark] = useState(start?.remark ?? "")
   const [err, setErr] = useState("")
+  const [reason, setReason] = useState("")
+  const [reasonNote, setReasonNote] = useState("")
   const statuses = data.cfg[kind].statuses.filter((s) => !s.archived || s.id === rec.status)
 
   const save = () => {
     const text = remark.trim()
+    // Picking the same status again counts as a remark
     const isRemark = mode === "remark" || to === rec.status
     if (isRemark && !text) { setErr(mode === "remark" ? "Write a remark first." : "Choose a different status, or write a remark."); return }
-    const withAmount = !isRemark && to === COMMISSION && owner
-    if (withAmount && !(Number(amount) > 0)) { setErr("Enter the commission amount you received."); return }
-    const entry = { id: uid(), date: todayIso(), type: isRemark ? "remark" as const : "status" as const, from: rec.status, to: isRemark ? rec.status : to, remark: text, amount: withAmount ? Number(amount) : 0 }
+    const stages = kind === "lead" ? STAGE_STATUSES : LOAN_STAGE_STATUSES
+    if (!isRemark && stages.includes(to)) { onStage(to, text); return }
+    const lost = kind === "lead" && !isRemark && to === "Lost"
+    if (lost && !reason) { setErr("Choose why the lead was lost."); return }
+    if (lost && reason === "Other" && !reasonNote.trim()) { setErr("Write the reason."); return }
+    const lostText = lost ? `Reason: ${reason === "Other" ? reasonNote.trim() : reason}` : ""
+    const entry = {
+      id: uid(), date: todayIso(), at: new Date().toISOString(), type: isRemark ? "remark" as const : "status" as const,
+      from: rec.status, to: isRemark ? rec.status : to, remark: [lostText, text].filter(Boolean).join(". "), amount: 0,
+    }
+    if (busy.current) return
+    busy.current = true
     update((s) => {
       const list: (Lead | Loan)[] = kind === "lead" ? s.leads : s.loans
       const r = list.find((x) => x.id === rec.id)
       if (!r) return
       r.log.unshift(entry)
       if (!isRemark) r.status = to
+      // The "lost" reason only lives while the lead is lost
+      if (!isRemark && "lostReason" in r) { r.lostReason = lost ? reason : ""; r.lostNote = lost && reason === "Other" ? reasonNote.trim() : "" }
     })
     onClose()
     toast.success(isRemark ? "Remark added" : "Status updated")
   }
 
   return (
-    <>
-      <div className="grid gap-3.5">
-        {mode === "status" && (
+    <Modal
+      open
+      onClose={onClose}
+      title={mode === "remark" ? "Add remark" : "Change status"}
+      sub={rec.name}
+      footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={save}>Save</Button></>}
+    >
+      {mode === "status" && (
+        <div>
+          <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_to">New status</label>
+          <NativeSelect id="sc_to" value={to} onChange={(e) => {
+            const v = e.target.value
+            setErr("")
+            // Statuses that need money details open their fields straight away
+            if ((kind === "lead" ? STAGE_STATUSES : LOAN_STAGE_STATUSES).includes(v) && v !== rec.status) onStage(v, remark.trim())
+            else setTo(v)
+          }}>
+            {statuses.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+          </NativeSelect>
+        </div>
+      )}
+      {mode === "status" && kind === "lead" && to === "Lost" && to !== rec.status && (
+        <div className="grid gap-2.5">
           <div>
-            <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_to">New status</label>
-            <NativeSelect id="sc_to" value={to} onChange={(e) => { setTo(e.target.value); setErr("") }}>
-              {statuses.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_lr">Reason</label>
+            <NativeSelect id="sc_lr" value={reason} onChange={(e) => { setReason(e.target.value); setErr("") }}>
+              <option value="">Choose…</option>
+              {LOST_REASONS.map((r) => <option key={r} value={r}>{r}</option>)}
             </NativeSelect>
           </div>
-        )}
-        {mode === "status" && to === COMMISSION && to !== rec.status && owner && (
-          <div>
-            <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_am">Commission received (₹)</label>
-            <Input id="sc_am" type="number" min={0} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="For example, 25000" />
-          </div>
-        )}
-        <div>
-          <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_rm">Remarks{mode === "status" && <span className="ml-1.5 type-tiny text-text-placeholder">optional</span>}</label>
-          <Textarea id="sc_rm" value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="What happened?" />
+          {reason === "Other" && <Input aria-label="Other reason" value={reasonNote} onChange={(e) => setReasonNote(e.target.value)} placeholder="Write the reason" />}
         </div>
-        {err && <div className="rounded-control border border-field bg-surface-soft px-3 py-2.5 type-small text-text-primary">{err}</div>}
+      )}
+      <div>
+        <label className="mb-1.5 block type-small text-text-tertiary" htmlFor="sc_rm">Remarks{mode === "status" && <span className="ml-1.5 type-tiny text-text-placeholder">optional</span>}</label>
+        <Textarea id="sc_rm" value={remark} onChange={(e) => setRemark(e.target.value)} placeholder="What happened?" />
       </div>
-      <div className="flex justify-end gap-2">
-        <Button variant="secondary" onClick={onClose}>Cancel</Button>
-        <Button onClick={save}>Save</Button>
-      </div>
-    </>
+      {err && <div role="alert" className="rounded-control border border-field bg-surface-soft px-3 py-2.5 type-small text-text-primary">{err}</div>}
+    </Modal>
   )
 }
-

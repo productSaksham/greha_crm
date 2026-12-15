@@ -4,7 +4,7 @@ import { useState } from "react"
 import type { Lead, Loan } from "@/lib/types"
 import { useStore } from "@/lib/store"
 import { statusLabel } from "@/lib/fields"
-import { dateTxt, rupees } from "@/lib/format"
+import { dateTxt } from "@/lib/format"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/common/card"
 import { StatusPill } from "./status-pill"
@@ -15,22 +15,17 @@ type Rec = Lead | Loan
 
 // Status card, "Change status" and "Add remark" windows, and the activity list
 export function StatusAndActivity({ kind, rec }: { kind: Kind; rec: Rec }) {
-  const { data, role } = useStore()
+  const { data } = useStore()
   const cfg = data.cfg
   const [mode, setMode] = useState<"status" | "remark" | null>(null)
   const [last, setLast] = useState<"status" | "remark">("status")
-  const owner = role === "owner"
-  const commission = rec.log.reduce((a, e) => a + (Number(e.amount) || 0), 0)
-  const open = (m: "status" | "remark") => { setLast(m); setMode(m) }
+    const open = (m: "status" | "remark") => { setLast(m); setMode(m) }
 
   return (
     <>
       <Card title="Status">
         <div className="mb-3.5"><StatusPill cfg={cfg} mod={kind} id={rec.status} /></div>
         <Button variant="secondary" onClick={() => open("status")}>Change status</Button>
-        {owner && commission > 0 && (
-          <p className="mt-3.5 type-tiny text-text-tertiary">Commission received so far: <b className="text-text-primary">{rupees(commission)}</b></p>
-        )}
       </Card>
 
       <Card title="Activity" action={<Button size="sm" variant="secondary" onClick={() => open("remark")}>Add remark</Button>}>
@@ -41,10 +36,9 @@ export function StatusAndActivity({ kind, rec }: { kind: Kind; rec: Rec }) {
               <span className="type-small font-medium text-text-primary">
                 {e.type === "status" ? `${statusLabel(cfg, kind, e.from ?? "")} → ${statusLabel(cfg, kind, e.to ?? "")}` : "Remark"}
               </span>
-              <span className="type-tiny text-text-tertiary">{dateTxt(e.date)}</span>
+              <span className="type-tiny text-text-tertiary">{dateTxt(e.date)}{e.at ? ", " + new Date(e.at).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }) : ""}</span>
             </div>
-            {owner && e.amount > 0 && <div className="mt-0.5 type-small font-medium text-text-primary">Commission {rupees(e.amount)}</div>}
-            {e.remark && <p className="mt-1 whitespace-pre-wrap type-small text-text-secondary">{e.remark}</p>}
+                        {e.remark && <p className="mt-1 whitespace-pre-wrap type-small text-text-secondary">{e.remark}</p>}
           </div>
         ))}
       </Card>

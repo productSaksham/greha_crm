@@ -72,6 +72,8 @@ export interface FloorLayout { layout: string; baths: number }
 export interface LogEntry {
   id: string
   date: string
+  // Exact date and time of the change (for the status history)
+  at?: string
   type: "remark" | "status"
   from?: string
   to?: string
@@ -130,6 +132,44 @@ export interface LeadReq {
   parking: boolean
 }
 
+// Money and dates of a lead's deal. All typed in by hand.
+export interface LeadDeal {
+  commissionFrom: "" | "Buyer" | "Seller" | "Both"
+  buyer: number | null
+  seller: number | null
+  value: number | null
+  registryDate: string
+  received: number | null
+  receivedDate: string
+  mode: string
+}
+export const blankDeal = (): LeadDeal => ({ commissionFrom: "", buyer: null, seller: null, value: null, registryDate: "", received: null, receivedDate: "", mode: "" })
+
+export type DocStage = "Confirmed" | "Registry done" | "Disbursed" | "Commission received" | "Added later"
+export interface LeadDoc {
+  id: string
+  title: string
+  stage: DocStage
+  // Day it was added
+  date: string
+  name: string
+  type: "image" | "pdf"
+  size: number
+  // A signed link when stored, a data: link while it is new
+  url: string
+}
+
+// Money on a loan lead
+export interface LoanDeal {
+  disbursed: number | null
+  disbursedDate: string
+  commission: number | null
+  received: number | null
+  receivedDate: string
+  mode: string
+}
+export const blankLoanDeal = (): LoanDeal => ({ disbursed: null, disbursedDate: "", commission: null, received: null, receivedDate: "", mode: "" })
+
 export interface Lead {
   id: string
   name: string
@@ -145,6 +185,10 @@ export interface Lead {
   x: Record<string, Val>
   log: LogEntry[]
   stages: Stage[]
+  deal: LeadDeal
+  lostReason: string
+  lostNote: string
+  docs: LeadDoc[]
 }
 
 export interface Loan {
@@ -163,6 +207,8 @@ export interface Loan {
   x: Record<string, Val>
   log: LogEntry[]
   stages: Stage[]
+  deal: LoanDeal
+  docs: LeadDoc[]
 }
 
 export interface AppData {

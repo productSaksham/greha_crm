@@ -81,12 +81,13 @@ export function defaultConfig(): Config {
     },
     loan: {
       statuses: [
-        { id: "New", label: "New", lock: true, hue: "violet" },
+        { id: "New", label: "New lead", lock: true, hue: "violet" },
+        { id: "Contacted", label: "Contacted", hue: "blue" },
         { id: "Docs", label: "Documents collected", hue: "teal" },
-        { id: "Login", label: "Login", hue: "amber" },
-        { id: "Sanction", label: "Sanction", hue: "orange" },
+        { id: "Login", label: "Logged in", hue: "amber" },
+        { id: "Sanction", label: "Sanctioned", hue: "orange" },
         { id: "Disbursed", label: "Disbursed", hue: "green" },
-        { id: "Commission", label: "Commission received", hue: "blue" },
+        { id: "Commission", label: "Commission received", hue: "pink" },
         { id: "Lost", label: "Lost", lock: true, hue: "grey" },
       ],
       fields: [
@@ -105,8 +106,9 @@ export function defaultConfig(): Config {
         { id: "New", label: "New", lock: true, hue: "violet" },
         { id: "Visited", label: "Property visited", hue: "teal" },
         { id: "Confirmed", label: "Confirmed", lock: true, hue: "green" },
-        { id: "Commission", label: "Commission received", hue: "blue" },
-        { id: "Lost", label: "Lost", lock: true, hue: "grey" },
+        { id: "Registry", label: "Registry done", lock: true, hue: "pink" },
+        { id: "Commission", label: "Commission received", lock: true, closed: true, hue: "blue" },
+        { id: "Lost", label: "Lost", lock: true, closed: true, hue: "grey" },
       ],
       fields: [
         { id: "name", label: "Name", type: "text", core: true, lock: true, req: true, section: "Customer" },
