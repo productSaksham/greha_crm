@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { ArrowLeft, Bath, Globe, BedDouble, Car, Check, Layers, Maximize, Pencil, Repeat, Sofa, Trash2 } from "lucide-react"
+import { ArrowLeft, Bath, BedDouble, Car, Check, Layers, Maximize, Pencil, Repeat, Sofa, Trash2 } from "lucide-react"
 import { cn } from "cn"
 import { useStore } from "@/lib/store"
 import { bhkLabel, floorTxt, galItems, money, parkTxt, areaTxt, typeLabel } from "@/lib/inventory"
@@ -21,7 +21,6 @@ import { InventoryStatusDialog } from "@/components/records/status-dialogs"
 import { PhotoGalleryPage, usePhotosUrl } from "./photo-gallery"
 import { ShareDialog } from "./share-dialog"
 import { PhotoCover } from "./photo-cover"
-import { WebsiteCard, WebsiteHistory, useWebToggle } from "./website-card"
 
 const TABS = [["overview", "Overview"], ["details", "Details"], ["owner", "Owner and history"]] as const
 function Tiles({ tiles }: { tiles: Tile[] }) {
@@ -38,8 +37,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function InventoryDetail({ id }: { id: string }) {
-  const { data, role } = useStore()
-  const toggleWeb = useWebToggle()
+  const { data } = useStore()
   const cfg = data.cfg
   const router = useRouter()
   const pathname = usePathname()
@@ -90,7 +88,6 @@ export function InventoryDetail({ id }: { id: string }) {
   const actions = [
     { label: "Edit property", icon: <Pencil />, onSelect: () => router.push(`/inventory/${i.id}/edit`) },
     { label: "Change status", icon: <Repeat />, onSelect: () => setStatusOpen(true) },
-    ...(role === "owner" ? [{ label: i.showOnWeb ? "Remove from website" : "Show on website", icon: <Globe />, onSelect: () => toggleWeb(i.id, !i.showOnWeb) }] : []),
     { label: "Delete", icon: <Trash2 />, danger: true, divider: true, onSelect: () => setDeleteOpen(true) },
   ]
 
@@ -141,7 +138,6 @@ export function InventoryDetail({ id }: { id: string }) {
 
           {tab === "overview" && (
             <>
-              <WebsiteCard id={i.id} />
               {D.about && <Section title="About this property"><p className="max-w-[62ch] text-sm leading-relaxed text-text-secondary">{D.about}</p></Section>}
               {facts.length > 0 && <Section title="At a glance"><TileGrid>{facts.map(([ic, t]) => <GlanceTile key={t} icon={ic}>{t}</GlanceTile>)}</TileGrid></Section>}
               {D.G.loc.length > 0 && <Section title="Location"><Tiles tiles={D.G.loc} /></Section>}
@@ -180,7 +176,7 @@ export function InventoryDetail({ id }: { id: string }) {
                 </TileGrid>
                 <p className="mt-3 type-tiny text-text-tertiary">Only {fieldOf(cfg, "inv", "status") && cfg.inv.statuses.find((s) => s.id === "Available")?.label} properties show up as matches for leads.</p>
               </Section>
-              <WebsiteHistory id={i.id} />
+              
             </>
           )}
         </div>

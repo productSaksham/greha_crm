@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
-import { Eye, Globe, Plus, Repeat, Settings, Trash2 } from "lucide-react"
+import { Eye, Plus, Repeat, Settings, Trash2 } from "lucide-react"
 import type { Field, Inventory } from "@/lib/types"
 import { useStore } from "@/lib/store"
 import { locLabel, optLabel, customText } from "@/lib/fields"
@@ -24,11 +24,9 @@ import { InventoryStatusDialog } from "@/components/records/status-dialogs"
 import { ShareDialog } from "./share-dialog"
 import { PropertyThumb } from "./property-thumb"
 import { PhotoGalleryPage, usePhotosUrl } from "./photo-gallery"
-import { useWebToggle } from "./website-card"
 
 export function InventoryList() {
   const { data, role } = useStore()
-  const toggleWeb = useWebToggle()
   const cfg = data.cfg
   const router = useRouter()
   const sp = useSearchParams()
@@ -117,7 +115,6 @@ export function InventoryList() {
                       { label: "View", icon: <Eye />, onSelect: () => router.push(`/inventory/${i.id}`) },
                       { label: "Share", icon: <WhatsAppIcon />, onSelect: () => setShareId(i.id) },
                       { label: "Change status", icon: <Repeat />, onSelect: () => setStatusId(i.id) },
-                      ...(role === "owner" ? [{ label: i.showOnWeb ? "Remove from website" : "Show on website", icon: <Globe />, onSelect: () => toggleWeb(i.id, !i.showOnWeb) }] : []),
                       { label: "Delete", icon: <Trash2 />, danger: true, divider: true, onSelect: () => setDeleteId(i.id) },
                     ]} />
                   </Td>

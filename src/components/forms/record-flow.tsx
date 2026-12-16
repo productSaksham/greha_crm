@@ -96,7 +96,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     const media = { photos, extra: [...((d.extra ?? []) as string[])], cover: str(d, "cover") }
     update((s) => {
       if (isEdit) Object.assign(s.inv.find((i) => i.id === id)!, rec, media)
-      else s.inv.unshift({ ...(rec as Inventory), id: uid(), added: todayIso(), showOnWeb: true, ...media })
+      else s.inv.unshift({ ...(rec as Inventory), id: uid(), added: todayIso(), ...media })
     })
     toast.success(isEdit ? "Property updated" : "Property added to inventory")
     router.push(isEdit ? `/inventory/${id}` : `/inventory?tab=${str(d, "listing")}`)

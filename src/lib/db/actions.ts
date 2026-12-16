@@ -18,10 +18,7 @@ export async function saveChanges(c: Changes): Promise<SaveResult> {
     const shop = await getShopId(db)
     if (c.cfg) await saveConfig(db, shop, c.cfg)
     const maps = await loadStatusMaps(db)
-    if (c.inv?.length) {
-      const { data: owner } = await db.rpc("is_owner")
-      await saveInventory(db, shop, maps, c.inv, owner === true)
-    }
+    if (c.inv?.length) await saveInventory(db, shop, maps, c.inv)
     if (c.leads?.length) await saveLeads(db, shop, maps, c.leads)
     if (c.loans?.length) await saveLoans(db, shop, maps, c.loans)
     // Deletes come last, after the lists no longer point at the removed records

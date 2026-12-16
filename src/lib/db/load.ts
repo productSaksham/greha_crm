@@ -87,7 +87,6 @@ export async function loadInventory(db: Db, maps: StatusMaps, ids?: string[]): P
   if (!props.length) return []
   const photoRows = must(await db.from("property_photos").select("*").in("property_id", props.map((p) => s(p, "id"))).order("sort_order")) as Row[]
   const urls = await signPaths(db, photoRows.map((p) => s(p, "storage_path")))
-  const webRows = must(await db.from("activity_log").select("*").in("property_id", props.map((p) => s(p, "id")))) as Row[]
 
   return props.map((r): Inventory => {
     const photos: Record<string, string> = {}
@@ -112,8 +111,6 @@ export async function loadInventory(db: Db, maps: StatusMaps, ids?: string[]): P
       status: maps.keyById[s(r, "status_id")] ?? "Available", added: day(r, "created_at"), slug: ns(r, "public_slug") ?? undefined,
       avail: ns(r, "availability") ?? undefined, availFrom: ns(r, "available_from") ?? undefined,
       photos, extra, cover, x: (r.custom as Record<string, Val>) ?? {},
-      showOnWeb: r.show_on_website === true,
-      webLog: toLog(webRows.filter((x) => x.property_id === r.id), maps),
     }
   })
 }

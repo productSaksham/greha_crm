@@ -4,7 +4,6 @@ import { DB_MODULE, must, s, type Db, type Row } from "./common"
 import { checkDocument, keepOrUpload, removeFiles, uploadDocument } from "./files"
 import { loadStatusMaps, type StatusMaps } from "./load"
 import { dropWebsitePhotos, syncWebsitePhotos } from "./website"
-import { webBlocker } from "@/lib/website"
 
 export interface Changes { cfg?: Config; inv?: Inventory[]; leads?: Lead[]; loans?: Loan[]; del?: { inv?: string[]; leads?: string[]; loans?: string[] } }
 
@@ -32,26 +31,16 @@ export async function saveConfig(db: Db, shop: string, cfg: Config) {
 }
 
 // ---------- inventory ----------
-export async function saveInventory(db: Db, shop: string, maps: StatusMaps, list: Inventory[], owner: boolean) {
+export async function saveInventory(db: Db, shop: string, maps: StatusMaps, list: Inventory[]) {
   for (const r of list) {
     const status = maps.idByKey.inv[r.status]
     if (!status) throw new Error(`Unknown property status: ${r.status}`)
-    // "Show on website": only the owner can change it, and only a complete, Available property can go on
-    // A new property goes on the website by itself. The owner can switch any property off.
-    const found = (must(await db.from("properties").select("show_on_website").eq("id", r.id)) as Row[])[0]
-    const isNew = !found
-    const was = found?.show_on_website === true
-    const web = isNew ? true : owner ? r.showOnWeb === true : was
-    if (web && !was && !isNew) {
-      const why = webBlocker(r)
-      if (why) throw new Error(why)
-    }
     must(await db.from("properties").upsert({
       id: r.id, shop_id: shop, category: r.cat, listing: r.listing, property_type: r.type, bhk: r.bhk, bathrooms: r.baths,
       floor_number: r.floor, total_floors: r.tf, house_floor_count: r.hf ?? null, floors: r.floors ?? null,
       area: r.area, area_unit: r.areaUnit || "sqft", furnishing: r.furn, parking: r.parking, locality_id: none(r.locality),
       price: r.price, owner_name: r.owner, owner_phone: r.phone, status_id: status,
-      availability: none(r.avail), available_from: none(r.availFrom), custom: r.x, show_on_website: web,
+      availability: none(r.avail), available_from: none(r.availFrom), custom: r.x,
     }).select("id"))
 
     // Photos: keep stored ones, upload new ones, then rewrite the rows
@@ -68,12 +57,8 @@ export async function saveInventory(db: Db, shop: string, maps: StatusMaps, list
     const keep = new Set(photoRows.map((p) => s(p, "storage_path")))
     await removeFiles(db, old.map((o) => s(o, "storage_path")).filter((p) => !keep.has(p)))
 
-    // Website copies of the photos follow the property while it is on the website
-    if (web) await syncWebsitePhotos(db, shop, r.id)
-    else if (was) await dropWebsitePhotos(db, r.id)
-    if (web !== was) {
-      must(await db.from("activity_log").insert({ shop_id: shop, property_id: r.id, entry_type: "remark", remark: web ? "Published on website" : "Removed from website" }).select("id"))
-    }
+    // Every property is on the website: its photo copies follow the property
+    await syncWebsitePhotos(db, shop, r.id)
   }
 }
 
