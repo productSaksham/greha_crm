@@ -118,6 +118,10 @@ export interface Inventory {
   extra: string[]
   cover: string
   x: Record<string, Val>
+  // Shown on the public website (only the owner can change it)
+  showOnWeb?: boolean
+  // "Published on website" and "Removed from website" lines
+  webLog?: LogEntry[]
 }
 
 export interface LeadReq {

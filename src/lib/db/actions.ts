@@ -3,6 +3,8 @@
 import type { AppData, Inventory, Lead, Loan } from "@/lib/types"
 import { createClient } from "@/lib/supabase/server"
 import { getShopId, loadData, NotLinkedError, loadInventory, loadLeads, loadLoans, loadStatusMaps } from "./load"
+import { syncWebsitePhotos } from "./website"
+import { must, type Row } from "./common"
 import { deleteInventory, deleteLeads, deleteLoans, saveConfig, saveInventory, saveLeads, saveLoans, type Changes } from "./save"
 
 export type SaveResult =
@@ -16,7 +18,10 @@ export async function saveChanges(c: Changes): Promise<SaveResult> {
     const shop = await getShopId(db)
     if (c.cfg) await saveConfig(db, shop, c.cfg)
     const maps = await loadStatusMaps(db)
-    if (c.inv?.length) await saveInventory(db, shop, maps, c.inv)
+    if (c.inv?.length) {
+      const { data: owner } = await db.rpc("is_owner")
+      await saveInventory(db, shop, maps, c.inv, owner === true)
+    }
     if (c.leads?.length) await saveLeads(db, shop, maps, c.leads)
     if (c.loans?.length) await saveLoans(db, shop, maps, c.loans)
     // Deletes come last, after the lists no longer point at the removed records
@@ -40,5 +45,27 @@ export async function reloadAll(): Promise<AppData | null> {
     return await loadData()
   } catch {
     return null
+  }
+}
+
+export type ResyncResult = { ok: true; photos: number; properties: number } | { ok: false; error: string }
+
+// Owner only: rebuilds the website copies of photos for one property, or for every property that is on
+// the website. Safe to run again. Used when a property was switched on outside the app, or a copy failed.
+export async function resyncWebsitePhotos(id?: string): Promise<ResyncResult> {
+  try {
+    const db = await createClient()
+    const shop = await getShopId(db)
+    const { data: owner } = await db.rpc("is_owner")
+    if (owner !== true) return { ok: false, error: "Only the owner can update the website photos." }
+    let q = db.from("properties").select("id").eq("show_on_website", true).is("deleted_at", null)
+    if (id) q = q.eq("id", id)
+    const ids = (must(await q) as Row[]).map((r) => String(r.id))
+    if (id && !ids.length) return { ok: false, error: "Switch the property on first." }
+    for (const pid of ids) await syncWebsitePhotos(db, shop, pid)
+    const photos = ids.length ? (must(await db.from("website_photos").select("id").in("property_id", ids)) as Row[]).length : 0
+    return { ok: true, photos, properties: ids.length }
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Could not update the website photos." }
   }
 }

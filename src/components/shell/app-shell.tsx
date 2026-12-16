@@ -5,6 +5,7 @@ import { Menu } from "lucide-react"
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet"
 import { Button } from "@/components/ui/button"
 import { Sidebar } from "./sidebar"
+import { AutoWebsiteSync } from "./auto-website-sync"
 
 // Page frame: sidebar on desktop, menu button + slide-in sidebar on phones
 export function AppShell({ children }: { children: ReactNode }) {
@@ -27,6 +28,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Sidebar onNavigate={() => setOpen(false)} />
         </SheetContent>
       </Sheet>
+      <AutoWebsiteSync />
       <main className="mx-auto w-full max-w-[1160px] px-4 pt-6 pb-24 md:px-11 md:pt-9">{children}</main>
     </div>
   )
