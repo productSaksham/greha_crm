@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import { ArrowLeft, Check } from "lucide-react"
 import { toast } from "sonner"
@@ -42,8 +42,18 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
   )
   const [err, setErr] = useState("")
 
-  // The page can stay alive in the background, so a new form is cleared when we leave it
-  const clear = () => { if (!isEdit) { setD(blankData(cfg, mod)); setPane(0); setErr("") } }
+  // The page can stay alive in the background. After a save or Cancel, a new form starts empty the next
+  // time it is opened. (It is cleared then, not at once, so you never see an empty form while the next page loads.)
+  const [saving, setSaving] = useState(false)
+  const done = useRef(false)
+  useEffect(() => {
+    if (!done.current) return
+    done.current = false
+    setSaving(false)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (!isEdit) { setD(blankData(cfg, mod)); setPane(0); setErr("") }
+  }, [cfg, isEdit, mod])
+  const clear = () => { done.current = true }
   const leave = () => { clear(); router.push(back) }
 
   const panes = useMemo(() => panesFor(cfg, mod, d, isEdit), [cfg, mod, d, isEdit])
@@ -103,6 +113,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       if (isEdit) Object.assign(s.inv.find((i) => i.id === id)!, rec, media)
       else s.inv.unshift({ ...(rec as Inventory), id: newId, added: todayIso(), ...media })
     })
+    setSaving(true)
     toast.success(isEdit ? "Property updated" : "Property added to inventory")
     // Open the property's own page, for a new property as well as an edited one
     clear()
@@ -119,6 +130,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       }
       applyLead(s.cfg, L, d)
     })
+    setSaving(true)
     toast.success(isEdit ? "Lead updated" : "Lead saved")
     clear()
     router.push(`/leads/${newId}`)
@@ -134,6 +146,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       }
       applyLoan(s.cfg, R, d)
     })
+    setSaving(true)
     toast.success(isEdit ? "Loan lead updated" : "Loan lead saved")
     clear()
     router.push(`/loans/${newId}`)
@@ -151,7 +164,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     <div className="mt-8 flex items-center justify-end gap-2.5 border-t border-divider pt-5">
       <Button variant="ghost" className="mr-auto" onClick={leave}>Cancel</Button>
       {!last && <Button variant="secondary" onClick={() => go(idx + 1)}>Next</Button>}
-      <Button onClick={save}>Save changes</Button>
+      <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save changes"}</Button>
     </div>
   ) : (
     <div className="mt-8 flex items-center justify-end gap-2 border-t border-divider pt-5">
@@ -162,7 +175,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
         <>
           {/* New property: only Next until the last step, where it becomes Save property */}
           {!last && <Button variant={complete && mod !== "inv" ? "secondary" : "default"} onClick={() => go(idx + 1)}>Next</Button>}
-          {(mod === "inv" ? last : complete || last) && <Button variant={!last && mod === "inv" ? "secondary" : "default"} onClick={save}>{saveText}</Button>}
+          {(mod === "inv" ? last : complete || last) && <Button variant={!last && mod === "inv" ? "secondary" : "default"} onClick={save} disabled={saving}>{saving ? "Saving…" : saveText}</Button>}
         </>
       )}
     </div>
