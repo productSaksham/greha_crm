@@ -1,5 +1,5 @@
 -- Greha: checks that a website VISITOR (no login) can do only what we allow.
--- Run after migrations 0010 to 0013. Paste the whole file in Supabase > SQL Editor > New query > Run.
+-- Run after migrations 0010 to 0015. Paste the whole file in Supabase > SQL Editor > New query > Run.
 --
 -- HOW TO READ THE RESULT: the file ends with an error on purpose. The "error" text is the report:
 -- one line per check, PASS or FAIL. Everything is inside BEGIN ... ROLLBACK, so no test data is left behind.
@@ -129,19 +129,20 @@ select test_try(3, 'loan: repeat request is accepted without a second lead', 'se
 reset role;
 insert into test_results select 3, 'loan: the repeat returned the first lead (still only 1)', count(*) = 1, 'leads: ' || count(*) from loan_leads where name = 'Test Person';
 
--- ---------- 4: visit requests ----------
+-- ---------- 4: property enquiries ----------
+-- The full list of enquiry checks (every field, every bad input, repeats) is in website-enquiry-tests.sql (run after 0015).
+-- Here we only check the basics through the current function.
 set local role anon;
-select test_try(4, 'property lead: real slug accepted', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tsta01'', ''Evening'')', true);
-select test_try(4, 'property lead: fake slug refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''nope99'', ''Evening'')', false);
-select test_try(4, 'property lead: switched-off property refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tstb01'', ''Evening'')', false);
-select test_try(4, 'property lead: sold property refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tstc01'', ''Evening'')', false);
-select test_try(4, 'property lead: bad phone refused', 'select create_property_lead(''Visitor One'', ''12345'', ''tsta01'', ''Evening'')', false);
-select test_try(4, 'property lead: empty name refused', 'select create_property_lead('''', ''9123456789'', ''tsta01'', ''Evening'')', false);
+select test_try(4, 'property lead: real slug accepted', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tsta01'', ''Residential'', ''Buy'', array[''2''], array[''Flat''], 500, ''sqft'', 10, 60, array[''Kanhaiya Nagar''], ''Any'', ''no'')', true);
+select test_try(4, 'property lead: fake slug refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''nope99'', ''Residential'', ''Buy'', array[''2''], array[''Flat''], 500, ''sqft'', 10, 60, array[''x''], ''Any'', ''no'')', false);
+select test_try(4, 'property lead: switched-off property refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tstb01'', ''Residential'', ''Buy'', array[''2''], array[''Flat''], 500, ''sqft'', 10, 60, array[''x''], ''Any'', ''no'')', false);
+select test_try(4, 'property lead: sold property refused', 'select create_property_lead(''Visitor One'', ''9123456789'', ''tstc01'', ''Residential'', ''Buy'', array[''2''], array[''Flat''], 500, ''sqft'', 10, 60, array[''x''], ''Any'', ''no'')', false);
+select test_try(4, 'property lead: bad phone refused', 'select create_property_lead(''Visitor One'', ''12345'', ''tsta01'', ''Residential'', ''Buy'', array[''2''], array[''Flat''], 500, ''sqft'', 10, 60, array[''x''], ''Any'', ''no'')', false);
 reset role;
 insert into test_results
-select 4, 'property lead: saved as New, Buy, Website, linked to the property, with the visit remark', count(*) = 1 and bool_and(st.key = 'New' and l.intent = 'Buy' and l.source = 'Website'
+select 4, 'property lead: saved as New, Buy, Website, linked to the property, with the enquiry remark', count(*) = 1 and bool_and(st.key = 'New' and l.intent = 'Buy' and l.source = 'Website'
   and exists (select 1 from lead_shortlist s join properties p on p.id = s.property_id where s.lead_id = l.id and p.public_slug = 'tsta01')
-  and exists (select 1 from activity_log a where a.property_lead_id = l.id and a.remark = 'Visit request, best time: Evening')), ''
+  and exists (select 1 from activity_log a where a.property_lead_id = l.id and a.remark like 'Enquiry from the website about %')), ''
 from property_leads l join statuses st on st.id = l.status_id where l.name = 'Visitor One';
 
 -- ---------- 6: switching a property off and on changes what visitors see ----------

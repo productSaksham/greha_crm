@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { LinkButton } from "@/components/ui/link-button"
 import { Modal } from "@/components/common/modal"
 import { PropertyThumb } from "@/components/inventory/property-thumb"
+import { Card } from "@/components/common/card"
 
 function MatchTags({ m }: { m: Match }) {
   return (
@@ -137,3 +138,31 @@ export function MatchCount({ lead }: { lead: Lead }) {
   )
 }
 
+
+// A lead made by the website's enquiry: the property they were looking at, shown first
+export function WebsiteEnquiryCard({ lead }: { lead: Lead }) {
+  const { data } = useStore()
+  const cfg = data.cfg
+  const props = lead.short.map((id) => data.inv.find((x) => x.id === id)).filter((x): x is NonNullable<typeof x> => !!x)
+  const i = props[0]
+  return (
+    <Card title="Website enquiry" action={<span className="rounded-full bg-surface-soft px-2.5 py-0.5 type-tiny font-medium text-text-secondary">Website enquiry</span>}>
+      <p className="-mt-1 mb-3 type-small text-text-tertiary">They sent this from the property page on the website. Call them to arrange a visit.</p>
+      {i ? (
+        <div className="flex items-start justify-between gap-3.5 rounded-table border border-divider p-4">
+          <div className="flex items-center gap-3">
+            <PropertyThumb cfg={cfg} i={i} size={64} />
+            <div>
+              <div className="font-semibold text-text-primary">{propName(cfg, i)}</div>
+              <div className="mt-0.5 type-tiny text-text-tertiary">{typeLabel(cfg, i)} · {locLabel(cfg, i.locality)} · {floorTxt(i)} · {areaTxt(i)}</div>
+              <div className="mt-2"><LinkButton size="sm" variant="secondary" href={`/inventory/${i.id}`}>Open property</LinkButton></div>
+            </div>
+          </div>
+          <div className="shrink-0 text-right font-semibold text-text-primary">{money(i)}</div>
+        </div>
+      ) : (
+        <p className="type-small text-text-tertiary">The property they asked about is no longer in your inventory.</p>
+      )}
+    </Card>
+  )
+}

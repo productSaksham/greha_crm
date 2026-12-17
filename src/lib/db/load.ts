@@ -143,7 +143,7 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
   if (!leads.length) return []
   const lids = leads.map((l) => s(l, "id"))
   const [sl, log, st, dc] = await Promise.all([
-    db.from("lead_shortlist").select("*").in("lead_id", lids),
+    db.from("lead_shortlist").select("*").in("lead_id", lids).order("created_at"),
     db.from("activity_log").select("*").in("property_lead_id", lids),
     db.from("deal_stages").select("*").in("lead_id", lids).order("sort_order"),
     db.from("lead_documents").select("*").in("lead_id", lids).eq("lead_type", "property").is("deleted_at", null).order("uploaded_at"),
@@ -162,6 +162,7 @@ export async function loadLeads(db: Db, maps: StatusMaps, ids?: string[]): Promi
     },
     status: maps.keyById[s(r, "status_id")] ?? "New", added: day(r, "created_at"), follow: ns(r, "follow_up") ?? "", notes: "",
     short: ((sl.data ?? []) as Row[]).filter((x) => x.lead_id === r.id).map((x) => s(x, "property_id")),
+    source: s(r, "source") === "Website" ? "Website" : "Dashboard",
     x: (r.custom as Record<string, Val>) ?? {},
     deal: {
       commissionFrom: (ns(r, "commission_from") ?? "") as LeadDeal["commissionFrom"], buyer: n(r, "commission_buyer"), seller: n(r, "commission_seller"),

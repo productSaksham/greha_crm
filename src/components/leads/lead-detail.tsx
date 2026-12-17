@@ -13,7 +13,7 @@ import { Card, KeyValues } from "@/components/common/card"
 import { EmptyState } from "@/components/common/empty-state"
 import { StatusAndActivity } from "@/components/records/status-activity"
 import { DealStages } from "@/components/records/deal-stages"
-import { MatchCard } from "./match-parts"
+import { MatchCard, WebsiteEnquiryCard } from "./match-parts"
 import { CommissionCard, DocumentsCard } from "./lead-deal-cards"
 
 export function LeadDetail({ id }: { id: string }) {
@@ -22,7 +22,9 @@ export function LeadDetail({ id }: { id: string }) {
   const L = data.leads.find((l) => l.id === id)
   if (!L) return <EmptyState title="Lead not found" text="It may have been removed."><LinkButton href="/leads" variant="secondary">Back to leads</LinkButton></EmptyState>
 
-  const ms = matchFor(data.inv, L)
+  // The property they enquired about on the website comes first
+  const first = L.source === "Website" ? L.short[0] : undefined
+  const ms = matchFor(data.inv, L).sort((a, b) => Number(b.i.id === first) - Number(a.i.id === first))
   const deal = ["Confirmed", "Registry", "Commission"].includes(L.status)
 
   return (
@@ -34,6 +36,7 @@ export function LeadDetail({ id }: { id: string }) {
       </PageHeader>
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div>
+          {L.source === "Website" && <WebsiteEnquiryCard lead={L} />}
           <CommissionCard lead={L} />
           <DocumentsCard kind="lead" rec={L} />
           {deal && <DealStages lead={L} />}

@@ -37,7 +37,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 export function InventoryDetail({ id }: { id: string }) {
-  const { data } = useStore()
+  const { data, role } = useStore()
   const cfg = data.cfg
   const router = useRouter()
   const pathname = usePathname()
@@ -61,6 +61,9 @@ export function InventoryDetail({ id }: { id: string }) {
   const perUnit = i.listing === "Sale" && has(i.area) && (i.area ?? 0) > 0 ? Math.round(((i.price ?? 0) * 100000) / (i.area ?? 1)) : 0
   const negotiable = String(i.x.priceNeg ?? "").toLowerCase() === "yes"
   const baths = i.baths ?? 0
+
+  // Leads that came through the website for this property (newest first, owner only)
+  const enquiries = role === "owner" ? data.leads.filter((l) => l.source === "Website" && l.short.includes(i.id)) : []
 
   const facts: [React.ReactNode, string][] = []
   if (!shop && has(i.bhk)) facts.push([<BedDouble key="b" />, bhkLabel(cfg, i)])
@@ -142,6 +145,21 @@ export function InventoryDetail({ id }: { id: string }) {
               {facts.length > 0 && <Section title="At a glance"><TileGrid>{facts.map(([ic, t]) => <GlanceTile key={t} icon={ic}>{t}</GlanceTile>)}</TileGrid></Section>}
               {D.G.loc.length > 0 && <Section title="Location"><Tiles tiles={D.G.loc} /></Section>}
               {D.G.price.length > 0 && <Section title={i.listing === "Sale" ? "Price and availability" : "Rent and availability"}><Tiles tiles={D.G.price} /></Section>}
+              {enquiries.length > 0 && (
+                <Section title={`Website enquiries (${enquiries.length})`}>
+                  <ul className="m-0 list-none divide-y divide-divider rounded-table border border-divider p-0">
+                    {enquiries.map((l) => (
+                      <li key={l.id} className="flex items-center justify-between gap-3 px-4 py-3 type-small">
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-text-primary">{l.name}</div>
+                          <div className="type-tiny text-text-tertiary"><a href={`tel:${digits(l.phone)}`} className="text-inherit">{l.phone}</a>{l.added ? " · " + dateTxt(l.added) : ""}</div>
+                        </div>
+                        <LinkButton size="sm" variant="secondary" href={`/leads/${l.id}`}>Open lead</LinkButton>
+                      </li>
+                    ))}
+                  </ul>
+                </Section>
+              )}
             </>
           )}
           {tab === "details" && (

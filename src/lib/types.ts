@@ -182,6 +182,8 @@ export interface Lead {
   follow?: string
   notes: string
   short: string[]
+  // Where the lead came from. Website leads are made by the public website's enquiry.
+  source?: "Dashboard" | "Website"
   x: Record<string, Val>
   log: LogEntry[]
   stages: Stage[]

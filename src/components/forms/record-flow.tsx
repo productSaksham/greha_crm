@@ -94,12 +94,14 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     const photos: Record<string, string> = {}
     for (const [k, v] of Object.entries((d.photos ?? {}) as Record<string, string>)) if (valid.has(k) || /^x/.test(k)) photos[k] = v
     const media = { photos, extra: [...((d.extra ?? []) as string[])], cover: str(d, "cover") }
+    const newId = isEdit ? (id as string) : uid()
     update((s) => {
       if (isEdit) Object.assign(s.inv.find((i) => i.id === id)!, rec, media)
-      else s.inv.unshift({ ...(rec as Inventory), id: uid(), added: todayIso(), ...media })
+      else s.inv.unshift({ ...(rec as Inventory), id: newId, added: todayIso(), ...media })
     })
     toast.success(isEdit ? "Property updated" : "Property added to inventory")
-    router.push(isEdit ? `/inventory/${id}` : `/inventory?tab=${str(d, "listing")}`)
+    // Open the property's own page, for a new property as well as an edited one
+    router.push(`/inventory/${newId}`)
   }
   const saveLead = () => {
     let newId = id ?? ""
