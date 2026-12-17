@@ -8,6 +8,8 @@ import { BUCKET, DB_MODULE, SIGNED_SECONDS, day, must, n, ns, s, type Db, type R
 // Only sq ft and gaj exist. Older records saved in sq yd (the same size as a gaj) become gaj.
 const unit = (r: Row) => (["sqyd", "gaj"].includes(s(r, "area_unit")) ? "gaj" : "sqft")
 
+const REMOVED_INV_FIELDS = ["utilExcl", "avail", "availFrom"]
+
 export class NotLinkedError extends Error {}
 
 export async function getShopId(db: Db): Promise<string> {
@@ -60,6 +62,8 @@ export async function loadConfig(db: Db, shop?: string): Promise<Config> {
     if (Array.isArray(r.fields) && r.fields.length) cfg[mod].fields = r.fields as Field[]
     if (mod === "inv" && r.photo_spots) cfg.inv.spots = r.photo_spots as Config["inv"]["spots"]
   }
+  // Fields that were removed from the property form. Settings saved earlier may still list them.
+  cfg.inv.fields = cfg.inv.fields.filter((f) => !REMOVED_INV_FIELDS.includes(f.id))
   // Settings saved earlier may not know about newer built-in options, so add them
   for (const mod of ["inv", "lead"] as const) {
     const f = cfg[mod].fields.find((x) => x.id === "areaUnit")

@@ -19,6 +19,13 @@ interface Store {
 
 const Ctx = createContext<Store | null>(null)
 
+// A save that starts while the page is changing makes the page change wait for the save to finish.
+// The add and edit forms call holdSaves(), so the next page opens first and the save runs right after.
+let held: Promise<void> | null = null
+export function holdSaves(until: Promise<void>) {
+  held = Promise.race([until, new Promise<void>((r) => setTimeout(r, 8000))])
+}
+
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 // Which records are new or different?
@@ -48,6 +55,7 @@ export function StoreProvider({ initial, children }: { initial: AppData; childre
     waiting.current++
     setSaving(true)
     queue.current = queue.current.then(async () => {
+      if (held) await held
       try {
         const res = await saveChanges(c)
         if (!res.ok) throw new Error(res.error)

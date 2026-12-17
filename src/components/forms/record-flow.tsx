@@ -6,7 +6,7 @@ import { ArrowLeft, Check } from "lucide-react"
 import { toast } from "sonner"
 import { cn } from "cn"
 import { blankDeal, blankLoanDeal, type Inventory, type Lead, type Loan, type Module } from "@/lib/types"
-import { useStore } from "@/lib/store"
+import { holdSaves, useStore } from "@/lib/store"
 import { blankData, missing, str, floorsOf, draftFloors, type Draft, type DraftVal } from "@/lib/fields"
 import { panesFor, paneDone, pickValueText, type Pane } from "@/lib/flow"
 import { applyLead, applyLoan, draftFromInv, draftFromLead, draftFromLoan, invFromDraft } from "@/lib/convert"
@@ -54,6 +54,10 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     if (!isEdit) { setD(blankData(cfg, mod)); setPane(0); setErr("") }
   }, [cfg, isEdit, mod])
   const clear = () => { done.current = true }
+  // Lets the save wait until this form is gone, so the next page opens without waiting for the save
+  const gone = useRef<(() => void) | null>(null)
+  useEffect(() => () => gone.current?.(), [])
+  const holdForNextPage = () => holdSaves(new Promise<void>((r) => { gone.current = r }))
   const leave = () => { clear(); router.push(back) }
 
   const panes = useMemo(() => panesFor(cfg, mod, d, isEdit), [cfg, mod, d, isEdit])
@@ -103,6 +107,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
   }
 
   const saveInv = () => {
+    holdForNextPage()
     const rec = invFromDraft(cfg, d)
     const valid = new Set(slotsFor(cfg, countsOfDraft(d)).map((s) => s.id))
     const photos: Record<string, string> = {}
@@ -120,6 +125,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     router.push(`/inventory/${newId}`)
   }
   const saveLead = () => {
+    holdForNextPage()
     let newId = id ?? ""
     update((s) => {
       let L = s.leads.find((l) => l.id === id)
@@ -136,6 +142,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     router.push(`/leads/${newId}`)
   }
   const saveLoan = () => {
+    holdForNextPage()
     let newId = id ?? ""
     update((s) => {
       let R = s.loans.find((l) => l.id === id)
