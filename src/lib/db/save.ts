@@ -3,7 +3,7 @@ import type { Config, Inventory, Lead, LeadDoc, Loan, LogEntry, Module } from "@
 import { DB_MODULE, must, s, type Db, type Row } from "./common"
 import { checkDocument, keepOrUpload, removeFiles, uploadDocument } from "./files"
 import { loadStatusMaps, type StatusMaps } from "./load"
-import { dropWebsitePhotos, syncWebsitePhotos } from "./website"
+import { dropWebsitePhotos } from "./website"
 
 export interface Changes { cfg?: Config; inv?: Inventory[]; leads?: Lead[]; loans?: Loan[]; del?: { inv?: string[]; leads?: string[]; loans?: string[] } }
 
@@ -56,9 +56,6 @@ export async function saveInventory(db: Db, shop: string, maps: StatusMaps, list
     if (photoRows.length) must(await db.from("property_photos").insert(photoRows).select("id"))
     const keep = new Set(photoRows.map((p) => s(p, "storage_path")))
     await removeFiles(db, old.map((o) => s(o, "storage_path")).filter((p) => !keep.has(p)))
-
-    // Every property is on the website: its photo copies follow the property
-    await syncWebsitePhotos(db, shop, r.id)
   }
 }
 

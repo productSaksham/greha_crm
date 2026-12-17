@@ -1,5 +1,6 @@
 "use server"
 
+import { after } from "next/server"
 import type { AppData, Inventory, Lead, Loan } from "@/lib/types"
 import { createClient } from "@/lib/supabase/server"
 import { getShopId, loadData, NotLinkedError, loadInventory, loadLeads, loadLoans, loadStatusMaps } from "./load"
@@ -26,6 +27,18 @@ export async function saveChanges(c: Changes): Promise<SaveResult> {
     if (c.del?.loans?.length) await deleteLoans(db, c.del.loans)
     if (c.del?.inv?.length) await deleteInventory(db, c.del.inv)
     const ids = (l?: { id: string }[]) => (l ?? []).map((x) => x.id)
+    // Website copies of the photos are made after the answer is sent, so Save never waits for them
+    const saved = ids(c.inv)
+    if (saved.length) {
+      after(async () => {
+        try {
+          const db2 = await createClient()
+          for (const id of saved) await syncWebsitePhotos(db2, shop, id)
+        } catch (e) {
+          console.error("Website photo copy failed:", e)
+        }
+      })
+    }
     const [inv, leads, loans] = await Promise.all([
       loadInventory(db, maps, ids(c.inv)), loadLeads(db, maps, ids(c.leads)), loadLoans(db, maps, ids(c.loans)),
     ])

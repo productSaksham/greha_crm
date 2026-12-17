@@ -42,6 +42,10 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
   )
   const [err, setErr] = useState("")
 
+  // The page can stay alive in the background, so a new form is cleared when we leave it
+  const clear = () => { if (!isEdit) { setD(blankData(cfg, mod)); setPane(0); setErr("") } }
+  const leave = () => { clear(); router.push(back) }
+
   const panes = useMemo(() => panesFor(cfg, mod, d, isEdit), [cfg, mod, d, isEdit])
   const idx = Math.max(0, Math.min(pane, panes.length - 1))
   const cur: Pane = panes[idx]
@@ -101,6 +105,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
     })
     toast.success(isEdit ? "Property updated" : "Property added to inventory")
     // Open the property's own page, for a new property as well as an edited one
+    clear()
     router.push(`/inventory/${newId}`)
   }
   const saveLead = () => {
@@ -115,6 +120,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       applyLead(s.cfg, L, d)
     })
     toast.success(isEdit ? "Lead updated" : "Lead saved")
+    clear()
     router.push(`/leads/${newId}`)
   }
   const saveLoan = () => {
@@ -129,6 +135,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
       applyLoan(s.cfg, R, d)
     })
     toast.success(isEdit ? "Loan lead updated" : "Loan lead saved")
+    clear()
     router.push(`/loans/${newId}`)
   }
 
@@ -142,20 +149,20 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
 
   const foot = isEdit ? (
     <div className="mt-8 flex items-center justify-end gap-2.5 border-t border-divider pt-5">
-      <Button variant="ghost" className="mr-auto" onClick={() => router.push(back)}>Cancel</Button>
+      <Button variant="ghost" className="mr-auto" onClick={leave}>Cancel</Button>
       {!last && <Button variant="secondary" onClick={() => go(idx + 1)}>Next</Button>}
       <Button onClick={save}>Save changes</Button>
     </div>
   ) : (
     <div className="mt-8 flex items-center justify-end gap-2 border-t border-divider pt-5">
-      {idx === 0 ? <Button variant="ghost" onClick={() => router.push(back)}>Cancel</Button> : <Button variant="ghost" onClick={() => go(idx - 1)}>Back</Button>}
+      {idx === 0 ? <Button variant="ghost" onClick={leave}>Cancel</Button> : <Button variant="ghost" onClick={() => go(idx - 1)}>Back</Button>}
       {cur.kind === "pick" ? (
         <Button disabled={!str(d, cur.field ?? "")} onClick={() => go(idx + 1)}>Next</Button>
       ) : (
         <>
-          {/* New property: Next stays the main button until the last step, so photos are never skipped by accident */}
+          {/* New property: only Next until the last step, where it becomes Save property */}
           {!last && <Button variant={complete && mod !== "inv" ? "secondary" : "default"} onClick={() => go(idx + 1)}>Next</Button>}
-          {(complete || last) && <Button variant={!last && mod === "inv" ? "secondary" : "default"} onClick={save}>{saveText}</Button>}
+          {(mod === "inv" ? last : complete || last) && <Button variant={!last && mod === "inv" ? "secondary" : "default"} onClick={save}>{saveText}</Button>}
         </>
       )}
     </div>
@@ -163,7 +170,7 @@ export function RecordFlow({ mod, id }: { mod: Module; id?: string }) {
 
   return (
     <div className="max-w-[1040px]">
-      <Button variant="ghost" className="-ml-2 mb-6" onClick={() => router.push(back)}><ArrowLeft /> Cancel</Button>
+      <Button variant="ghost" className="-ml-2 mb-6" onClick={leave}><ArrowLeft /> Cancel</Button>
       <div className="grid gap-8 md:grid-cols-[220px_minmax(0,1fr)] md:gap-14">
         <aside className="md:sticky md:top-6 md:self-start">
           <p className="mb-3.5 ml-2.5 hidden type-small text-text-tertiary md:block">{head}</p>
